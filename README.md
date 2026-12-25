@@ -6,6 +6,10 @@ In a five-layer decoder, the product reduced test negative log-likelihood (NLL) 
 
 [Quick start](#quick-start) · [Results](#training-budget-and-test-loss) · [Mathematics](#how-the-interactions-work) · [Code and data](#three-experiments) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1)
 
+## Research brief
+
+[PCAR Research Brief (PDF, one page)](docs/PCAR_Research_Brief.pdf) compares test loss at three training budgets and reports batch-one GPU latency and model storage. With the same inputs, active parameter count and 4.4-second training limit, PCAR reduced byte perplexity by 3.19% relative to the square control.
+
 ## Technical report
 
 [When Do Cross-Token Products Improve Next-Byte Prediction? (PDF)](docs/PCAR_Technical_Report.pdf) · [LaTeX source](docs/PCAR_Technical_Report.tex)
