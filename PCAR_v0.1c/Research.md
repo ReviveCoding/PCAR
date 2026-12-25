@@ -154,7 +154,7 @@ At 320 updates, centering reduced NLL by 0.012785 relative to v15 but trailed no
 
 ### 3.3 Training only the relation term on a frozen model
 
-We added a post hoc experiment to separate backbone learning from branch adaptation. Before execution, we checked the candidate books and replaced those used in earlier evaluations. We used 8 windows per book from eight titles whose IDs did not overlap the archived plans and book lists we checked. Their IDs were 21968, 2801, 2248, 1286, 22381, 2226, 3176 and 26998. Different editions may still share text.
+In a post hoc experiment, we froze the backbone to isolate the effect of training the added branch. We excluded books from earlier evaluations. We used 8 windows per book from eight titles whose IDs did not overlap the archived plans and book lists we checked. Their IDs were 21968, 2801, 2248, 1286, 22381, 2226, 3176 and 26998. Different editions may still share text.
 
 For each seed we trained the shared model for 160 updates with the branch off, froze its weights, then fit only 3,840 zero-initialized coefficients on the same 64 follow-up batches. For every branch we verified that disabling it matched the original NLL before and after training. The uncorrected model received no further training. For batch-1 latency at each length, inputs were already on the GPU. We measured 7 averages of 4 CUDA graph replays covering the full model from embeddings to vocabulary logits. The table reports the pooled median across seeds. This excludes cached single-token generation and host I/O.
 

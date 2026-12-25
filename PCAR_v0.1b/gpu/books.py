@@ -1,4 +1,4 @@
-"""Keep the v0.1b replay cache relative to its working directory."""
+"""Read the v0.1b book cache relative to the replay directory."""
 from pcar_common.books import data as _data
 
 

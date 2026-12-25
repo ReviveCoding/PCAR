@@ -14,7 +14,7 @@ At 384 updates, the difference for the six original seeds was −0.00349, with a
 | Frozen Qwen2.5-7B-Instruct | At 1.35 seconds, accuracy was 90.372% for v15, 89.721% for summed squares and 89.808% for free squares. Disabling the correction gave 90.654%. Frozen logits alone gave 90.842%. |
 | Decision changes | On the four new tasks at 1.35 seconds, the correction fixed 73 errors and introduced 112. The square control also outperformed the interaction on a separate natural language inference task. |
 
-The LFM2-style control combines short convolutions and global attention in the same byte model and trainer. We trained all 25 layers of the byte model, about 123.16 million parameters. At 7B, we kept the public Qwen weights frozen and trained only the readout. The experiments measure next-byte loss and binary decisions. They do not address generative reasoning over long contexts or full-model 7B training.
+The LFM2-style control combines short convolutions and global attention in the same byte model and trainer. We trained all 25 layers of the byte model, about 123.16 million parameters. At 7B, we kept the public Qwen weights frozen and trained only the readout. The evaluation covers next-byte loss and binary decisions. It leaves long-context generation and full-model 7B training untested.
 
 ### Cost and transfer
 

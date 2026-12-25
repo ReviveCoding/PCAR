@@ -1,4 +1,4 @@
-"""Access PCAR v0.1 implementations together without aliasing 'train', 'kernel' or 'pcar'."""
+"""Load PCAR variants in separate module namespaces."""
 from importlib import import_module
 from importlib.machinery import ModuleSpec
 from importlib.util import module_from_spec
@@ -28,10 +28,10 @@ def load_version(letter):
 
 
 def enable_c4_inference(model, enabled=True, *, relations=False):
-    """Opt into NVRTC on an eval-mode CUDA byte model, before capturing graphs.
+    """Compile the CUDA mixer before graph capture.
 
-    With relations=True include supported corrections immediately before O.
-    Gradients and traces retain the study implementation.
+    With relations=True the kernel adds the correction before the output
+    projection. Tracing and gradient computation use the reference path.
     """
     from .backbone import HybridBlock
     layers = [m for m in model.modules() if isinstance(m, HybridBlock) and hasattr(m, 'filter')]
@@ -52,7 +52,7 @@ def enable_c4_inference(model, enabled=True, *, relations=False):
 
 
 def configure_inference(model, *, compact_tail=False, history_tile=0, pointwise=False):
-    """Optional execution settings. No new weights or changes to training."""
+    """Set the evaluation paths for the byte model and return it in place."""
     from .backbone import ByteBlock, ByteBackbone
     import torch
     if model.training or type(history_tile) is not int or history_tile < 0:
@@ -70,9 +70,9 @@ def configure_inference(model, *, compact_tail=False, history_tile=0, pointwise=
 
 
 def bf16_inference_copy(model, device='cuda'):
-    """Build a separate frozen byte LM with the BF16 autocast linear weights.
-    Prefer a CPU source. Call only inside inference_mode + CUDA BF16 autocast.
-    Keep all embeddings, norms, gains and taps in the original precision.
+    """Copy an FP32 model for inference under CUDA BF16 autocast.
+
+    Linear weights use BF16. Embeddings, norms, gains and taps stay in FP32.
     """
     import copy
     import torch
@@ -81,7 +81,7 @@ def bf16_inference_copy(model, device='cuda'):
             isinstance(m, ByteBackbone) for m in model.modules()):
         raise ValueError('Expected a PCAR byte model in eval mode and a CUDA destination')
     if any(p.dtype != torch.float32 for p in model.parameters()):
-        raise ValueError('Use the FP32 model as source')
+        raise ValueError('The source model must have FP32 parameters')
     # Supply replacement weights during deepcopy to avoid allocating another
     # complete FP32 model on the device. Never share trainable storage.
     linears = {id(p) for m in model.modules() if isinstance(m, torch.nn.Linear)

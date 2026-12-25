@@ -1,12 +1,12 @@
 # PCAR
 
-Path-Conditioned Attention Reconciliation (PCAR) models interactions between token positions in a causal language model. The three PyTorch studies compare two ways to measure its effect. One disables the interaction after training. The other trains a separate model without it, using the same input sequences and training budget.
+Path-Conditioned Attention Reconciliation (PCAR) adds a product of features from different token positions to a causal language model. These PyTorch experiments measure how much a trained model relies on that product and how well a separate model learns without it.
 
 [Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#training-budget-and-test-loss) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1) · [Study guide](GUIDE.md)
 
 ## Training budget and test loss
 
-For the 25-layer byte model in [v0.1c](PCAR_v0.1c/Research.md), the ranking depended on the training budget. The centered interaction reduced mean test loss by 0.00166 nats per byte at 160 updates. With 4.8 seconds of training, it increased mean loss by 0.02548.
+In the [25-layer byte model](PCAR_v0.1c/Research.md), centering reduced mean test loss by 0.00166 nats per byte after 160 updates. At 4.8 seconds it increased mean loss by 0.02548.
 
 | Training budget | Centered | No correction | Seeds favoring centered |
 | --- | ---: | ---: | ---: |
@@ -32,7 +32,7 @@ python -m pip install torch==2.8.0 numpy==2.3.5 scipy==1.17.0
 python -B check_release.py
 ```
 
-The check runs offline after installation. It verifies the file hashes, exercises the model APIs and gradients, and recomputes tables from archived runs. A successful run ends with `Verification complete. No GPU training performed.`
+The check runs offline after installation. It verifies the file hashes, exercises the model APIs and gradients, and recomputes tables from archived runs. The final line reads `CPU checks passed.`
 
 ### Disable the interaction at inference
 
@@ -61,7 +61,7 @@ print(full.shape)  # torch.Size([1, 24, 256])
 print((full - off).abs().mean().item())
 ```
 
-This example measures the change in logits at random initialization. The experiments below measure loss on held-out targets.
+The example uses random weights. The table above reports loss after training.
 
 ## Three experiments
 
@@ -85,4 +85,4 @@ With the [byte model frozen](PCAR_v0.1c/gpu/freeze16_scores.csv), the sum-of-squ
 
 Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](GUIDE.md) distinguish weight storage, temporary CUDA allocations and process memory.
 
-The [research archive](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.1/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this README, the figure and two Git configuration files. Each study README lists the external datasets and model weights needed for training.
+Extract the [research archive](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.1/PCAR_v0.1abc.zip) and run the commands from `PCAR/`. The study READMEs list the datasets and model weights needed for training.

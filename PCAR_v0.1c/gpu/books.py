@@ -1,4 +1,4 @@
-"""Use the v0.1c configured replay cache."""
+"""Read the v0.1c books from the configured input directory."""
 from inputs import inputs
 from pcar_common.books import data as _data
 

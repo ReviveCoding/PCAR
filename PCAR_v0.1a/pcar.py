@@ -1,14 +1,21 @@
 """PCAR v0.1a. Fixed V transformation, a local two-slot memory, and one global layer."""
-from pathlib import Path as _release_path
+
+from pathlib import Path as _Path
 import sys as _sys
-_root = _release_path(__file__).resolve().parent.parent
-if (_root / 'pcar_common').is_dir() and str(_root) not in _sys.path:
-    _sys.path.insert(0, str(_root))
+
+_project_root = _Path(__file__).resolve().parent.parent
+if (_project_root / 'pcar_common').is_dir() and str(_project_root) not in _sys.path:
+    _sys.path.insert(0, str(_project_root))
 
 import torch
 from torch.nn import functional as F
 from pcar_common.backbone import (
-    ByteBlock, ByteBackbone, combine_history, fixed_values, history_mask, local_attention,
+    ByteBlock,
+    ByteBackbone,
+    combine_history,
+    fixed_values,
+    history_mask,
+    local_attention,
 )
 
 __version__ = '0.1a'
@@ -27,14 +34,20 @@ def local_values(v, previous=None):
 def _history_weights(count, block, device):
     if count < 2:
         return None
-    weight = 1. / (2. + torch.arange(block, device=device).float())
+    weight = 1.0 / (2.0 + torch.arange(block, device=device).float())
     return weight.repeat(count - 1).view(1, 1, -1, 1)
 
 
 def hierarchical(q, k, v, layer, depth, block=32, *, weights=None, prompt=None, tile=0):
     """Attention on Q,K,V with shape [batch, heads, time, channels], no padding in input."""
-    if (q.ndim != 4 or not q.size(2) or q.shape != k.shape or q.shape != v.shape
-            or block < 2 or not 0 <= layer < depth):
+    if (
+        q.ndim != 4
+        or not q.size(2)
+        or q.shape != k.shape
+        or q.shape != v.shape
+        or block < 2
+        or not 0 <= layer < depth
+    ):
         raise ValueError('Invalid input shape or layer')
     n = q.size(2)
     if n % block:
@@ -50,14 +63,21 @@ def hierarchical(q, k, v, layer, depth, block=32, *, weights=None, prompt=None, 
     global_layer = layer == depth // 2
     mask = None
     if global_layer:
-        mask = tile if tile and not torch.is_grad_enabled() else history_mask(q.size(2), block, q.device)
+        mask = (
+            tile
+            if tile and not torch.is_grad_enabled()
+            else history_mask(q.size(2), block, q.device)
+        )
     if weights is None:
         weights = _history_weights(count, block, q.device)
-    return combine_history(q, y, key, value, block, global_layer, mask, weights.to(y.dtype))[:, :, :n]
+    return combine_history(q, y, key, value, block, global_layer, mask, weights.to(y.dtype))[
+        :, :, :n
+    ]
 
 
 class Block(ByteBlock):
     history_tile = 0
+
     def __init__(self, d, depth, block):
         super().__init__(d, depth, block)
 
@@ -66,12 +86,25 @@ class Block(ByteBlock):
         prompt = cache if isinstance(cache, _PromptCache) else None
         if cache is not None and prompt is None:
             cache.append((k, v))
-        return self.add(x, hierarchical(q, k, v, layer, depth, self.B, weights=weights, prompt=prompt,
-                                        tile=0 if self.training else self.history_tile))
+        return self.add(
+            x,
+            hierarchical(
+                q,
+                k,
+                v,
+                layer,
+                depth,
+                self.B,
+                weights=weights,
+                prompt=prompt,
+                tile=0 if self.training else self.history_tile,
+            ),
+        )
 
 
 class LM(ByteBackbone):
     """Byte language model. Use one independent unpadded document per row."""
+
     block_type = Block
 
     def __init__(self, d=192, depth=5, B=32):
@@ -86,12 +119,16 @@ class LM(ByteBackbone):
         x = self.start(ids, 0)
         weights = _history_weights(ids.size(1) // self.B, self.B, ids.device)
         # Older PyTorch builds fall back to the per-layer conversion in hierarchical.
-        if (weights is not None and x.dtype == torch.float32 and hasattr(torch, 'get_autocast_dtype')
-                and torch.is_autocast_enabled(x.device.type)):
+        if (
+            weights is not None
+            and x.dtype == torch.float32
+            and hasattr(torch, 'get_autocast_dtype')
+            and torch.is_autocast_enabled(x.device.type)
+        ):
             weights = weights.to(torch.get_autocast_dtype(x.device.type))
         for i, layer in enumerate(self.layers):
             x = layer(x, i, len(self.layers), cache, weights=weights)
-        return F.linear(self.norm(x[:, n-1:n] if last else x[:, :n]), self.emb.weight)
+        return F.linear(self.norm(x[:, n - 1 : n] if last else x[:, :n]), self.emb.weight)
 
 
 class _PromptCache:
@@ -109,9 +146,9 @@ class _PromptCache:
 
         def remote(tensor):
             if len(self.state) == self.middle and start:
-                slots = tensor.unflatten(2, (-1, self.B))[:, :, :start // self.B, -2:, :]
+                slots = tensor.unflatten(2, (-1, self.B))[:, :, : start // self.B, -2:, :]
                 return slots.clone(memory_format=torch.contiguous_format).flatten(2, 3)
-            return tensor[:, :, max(0, start - 2):start].clone()
+            return tensor[:, :, max(0, start - 2) : start].clone()
 
         # The attention path has already transformed the tail. At an exact block
         # boundary the latest two remote values are also the raw local history.
@@ -121,28 +158,38 @@ class _PromptCache:
         elif end == 1:
             history = F.pad(v[:, :, :1], (0, 0, 1, 0))
         else:
-            history = v[:, :, end-2:end].clone()
+            history = v[:, :, end - 2 : end].clone()
         self.state.append([k[:, :, start:end].clone(), w[:, :, start:end].clone(), K, V, history])
 
 
 class _Slots:
     """Private per-layer decode buffers. State entries are views until the next step."""
+
     def __init__(self, state, block, middle):
         k, w, K, V, history = state
         shape = (*k.shape[:2], block, k.size(-1))
         self.local = k.new_empty((2, *shape))
-        self.local[0, :, :, :k.size(2)].copy_(k)
-        self.local[1, :, :, :w.size(2)].copy_(w)
-        self.windows = [(a, b, a[:, :, -1:], b[:, :, -1:])
-                        for a, b in ((self.local[0, :, :, :n], self.local[1, :, :, :n])
-                                     for n in range(1, block + 1))]
+        self.local[0, :, :, : k.size(2)].copy_(k)
+        self.local[1, :, :, : w.size(2)].copy_(w)
+        self.windows = [
+            (a, b, a[:, :, -1:], b[:, :, -1:])
+            for a, b in (
+                (self.local[0, :, :, :n], self.local[1, :, :, :n]) for n in range(1, block + 1)
+            )
+        ]
         self.middle = middle
         self.remote = None
         self.values = history.new_empty((*history.shape[:2], block + 2, history.size(-1)))
-        self.values[:, :, k.size(2):k.size(2)+2].copy_(history)
-        self.steps = [(self.values[:, :, i:i+1], self.values[:, :, i+1:i+2],
-                       self.values[:, :, i+2:i+3], self.values[:, :, i+1:i+3])
-                      for i in range(block)]
+        self.values[:, :, k.size(2) : k.size(2) + 2].copy_(history)
+        self.steps = [
+            (
+                self.values[:, :, i : i + 1],
+                self.values[:, :, i + 1 : i + 2],
+                self.values[:, :, i + 2 : i + 3],
+                self.values[:, :, i + 1 : i + 3],
+            )
+            for i in range(block)
+        ]
 
     def push(self, idx, k, v):
         a, b, dest, history = self.steps[idx]
@@ -160,7 +207,7 @@ class _Slots:
             if used:
                 self.remote[0, :, :, :used].copy_(K)
                 self.remote[1, :, :, :used].copy_(V)
-        a, b = self.remote[:, :, :, :used+2].unbind()
+        a, b = self.remote[:, :, :, : used + 2].unbind()
         a[:, :, -2:].copy_(key)
         b[:, :, -2:].copy_(history)
         self.values[:, :, :2].copy_(history)
@@ -169,6 +216,7 @@ class _Slots:
 
 class Decoder:
     """Inference with two raw local values and two raw K,V slots per completed block."""
+
     @torch.no_grad()
     def __init__(self, net, ids, *, buffered=False):
         self.net = net
@@ -176,8 +224,11 @@ class Decoder:
         cache = _PromptCache(net, self.n)
         self.logits = net(ids, last=True, cache=cache)
         self.state = cache.state
-        self._slots = ([_Slots(s, net.B, i == cache.middle) for i, s in enumerate(self.state)]
-                       if buffered else None)
+        self._slots = (
+            [_Slots(s, net.B, i == cache.middle) for i, s in enumerate(self.state)]
+            if buffered
+            else None
+        )
 
     @torch.no_grad()
     def step(self, token):
@@ -193,7 +244,7 @@ class Decoder:
             slots = self._slots[i] if self._slots is not None else None
             if slots is not None:
                 if slots.local.dtype != v.dtype:
-                    raise ValueError('Keep the decode dtype constant for buffered=True')
+                    raise ValueError('Buffered decoding requires a fixed dtype')
                 kbuf, wbuf, history = slots.push(idx, k, v)
             elif history.dtype == v.dtype:
                 older, recent = history.split(1, 2)
@@ -207,7 +258,7 @@ class Decoder:
             y = F.scaled_dot_product_attention(q, kbuf, wbuf)
             if K.size(2):
                 z = F.scaled_dot_product_attention(q, K, V)
-                y = torch.lerp(y, z, 1. / (2. + idx))
+                y = torch.lerp(y, z, 1.0 / (2.0 + idx))
             if idx == self.net.B - 1:
                 new = kbuf[:, :, -2:, :]
                 if slots is not None:

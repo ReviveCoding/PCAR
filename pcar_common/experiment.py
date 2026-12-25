@@ -1,4 +1,5 @@
-"""Run isolated experiments using one recorded copy of common sources."""
+"""Isolate each replay and record the shared source digests."""
+
 import hashlib
 import json
 import os
@@ -8,13 +9,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source_hashes():
-    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted((ROOT / 'pcar_common').glob('*.py'))}
+    return {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted((ROOT / 'pcar_common').glob('*.py'))
+    }
 
 
 def worker_env(dest, **updates):
-    env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
-               TOKENIZERS_PARALLELISM='false')
+    env = dict(os.environ, OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', TOKENIZERS_PARALLELISM='false')
     env.update(updates)
     # A replay working directory may be outside this checkout.
     previous = env.get('PYTHONPATH')
@@ -30,6 +32,7 @@ def run_series(jobs):
     import runpy
     import sys
     import warnings
+
     cwd, argv, path, env = Path.cwd(), sys.argv, sys.path[:], os.environ.copy()
     scripts = {p.stem for p in cwd.glob('*.py')}
     for job in jobs:
