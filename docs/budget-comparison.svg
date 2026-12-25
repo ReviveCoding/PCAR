@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="448" viewBox="0 0 1120 448" role="img" aria-labelledby="title desc">
+<title id="title">Change in test loss with a centered token interaction</title>
+<desc id="desc">PCAR v0.1c. Negative values favor the centered correction. With 160 updates the mean change was minus 0.00166. With a 4.8 second cap it was plus 0.02548. The two panels use separate scales. Seed 16319 ran 64 versus 88 updates under the time cap.</desc>
+<rect width="1118" height="446" x="1" y="1" rx="14" fill="#f7f9fc" stroke="#d1dce7" stroke-width="2"/>
+<g font-family="Arial, Liberation Sans, sans-serif">
+<text id="label1" x="28" y="43" fill="#142e49" font-size="28" font-weight="700" text-anchor="start">Test loss by training budget</text>
+<circle cx="740" cy="34" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label2" x="755" y="41" fill="#036e69" font-size="20" font-weight="600" text-anchor="start">Lower loss</text>
+<circle cx="916" cy="34" r="6.4" fill="#b34718" stroke="#fff" stroke-width="1.5"/>
+<text id="label3" x="931" y="41" fill="#b34718" font-size="20" font-weight="600" text-anchor="start">Higher loss</text>
+<text id="label4" x="28" y="74" fill="#475d76" font-size="19" font-weight="400" text-anchor="start">Change in NLL = centered model − separately trained model without correction</text>
+<line x1="28" y1="94" x2="1092" y2="94" stroke="#d1dce7" stroke-width="1"/>
+<text id="label5" x="28" y="140" fill="#172c45" font-size="20" font-weight="700" text-anchor="start">Seed</text>
+<text id="label6" x="311" y="124" fill="#142e49" font-size="21" font-weight="700" text-anchor="middle">160 updates</text>
+<text id="label7" x="728" y="124" fill="#142e49" font-size="21" font-weight="700" text-anchor="middle">4.8 seconds</text>
+<text id="label8" x="1010" y="124" fill="#142e49" font-size="19" font-weight="700" text-anchor="middle">Timed updates</text>
+<text id="label9" x="1010" y="153" fill="#475d76" font-size="17" font-weight="400" text-anchor="middle">center / none</text>
+<rect x="18" y="343" width="1084" height="49" rx="8" fill="#e6edf6"/>
+<line x1="129" y1="168" x2="129" y2="385" stroke="#d6dfe9" stroke-width="1"/>
+<text id="label10" x="129" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">−0.006</text>
+<line x1="255" y1="168" x2="255" y2="385" stroke="#899db1" stroke-width="1.8"/>
+<text id="label11" x="255" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">0</text>
+<line x1="381" y1="168" x2="381" y2="385" stroke="#d6dfe9" stroke-width="1"/>
+<text id="label12" x="381" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">+0.006</text>
+<line x1="543" y1="168" x2="543" y2="385" stroke="#d6dfe9" stroke-width="1"/>
+<text id="label13" x="543" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">−0.12</text>
+<line x1="669" y1="168" x2="669" y2="385" stroke="#899db1" stroke-width="1.8"/>
+<text id="label14" x="669" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">0</text>
+<line x1="795" y1="168" x2="795" y2="385" stroke="#d6dfe9" stroke-width="1"/>
+<text id="label15" x="795" y="154" fill="#475d76" font-size="16" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">+0.12</text>
+<line x1="28" y1="165" x2="1092" y2="165" stroke="#d1dce7" stroke-width="1"/>
+<text id="label16" x="28" y="195" fill="#142e49" font-size="20" font-weight="400" text-anchor="start" font-family="Consolas, Liberation Mono, monospace">16301</text>
+<line x1="255" y1="188" x2="147.307" y2="188" stroke="#036e69" stroke-width="4"/>
+<circle cx="147.307" cy="188" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label17" x="508" y="195" fill="#036e69" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.00513</text>
+<line x1="669" y1="188" x2="655.679" y2="188" stroke="#036e69" stroke-width="4"/>
+<circle cx="655.679" cy="188" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label18" x="923" y="195" fill="#036e69" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.01269</text>
+<text id="label19" x="1010" y="195" fill="#142e49" font-size="19" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">136 / 140</text>
+<text id="label20" x="28" y="238" fill="#142e49" font-size="20" font-weight="400" text-anchor="start" font-family="Consolas, Liberation Mono, monospace">16307</text>
+<line x1="255" y1="231" x2="335.321" y2="231" stroke="#b34718" stroke-width="4"/>
+<circle cx="335.321" cy="231" r="6.4" fill="#b34718" stroke="#fff" stroke-width="1.5"/>
+<text id="label21" x="508" y="238" fill="#b34718" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">+0.00382</text>
+<line x1="669" y1="231" x2="667.575" y2="231" stroke="#036e69" stroke-width="4"/>
+<circle cx="667.575" cy="231" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label22" x="923" y="238" fill="#036e69" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.00136</text>
+<text id="label23" x="1010" y="238" fill="#142e49" font-size="19" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">128 / 128</text>
+<text id="label24" x="28" y="281" fill="#142e49" font-size="20" font-weight="400" text-anchor="start" font-family="Consolas, Liberation Mono, monospace">16319</text>
+<line x1="255" y1="274" x2="161.349" y2="274" stroke="#036e69" stroke-width="4"/>
+<circle cx="161.349" cy="274" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label25" x="508" y="281" fill="#036e69" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.00446</text>
+<line x1="669" y1="274" x2="786.770" y2="274" stroke="#b34718" stroke-width="4"/>
+<circle cx="786.770" cy="274" r="6.4" fill="#b34718" stroke="#fff" stroke-width="1.5"/>
+<text id="label26" x="923" y="281" fill="#b34718" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">+0.11216</text>
+<text id="label27" x="1010" y="281" fill="#142e49" font-size="19" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">64 / 88</text>
+<text id="label28" x="28" y="324" fill="#142e49" font-size="20" font-weight="400" text-anchor="start" font-family="Consolas, Liberation Mono, monospace">16333</text>
+<line x1="255" y1="317" x2="236.245" y2="317" stroke="#036e69" stroke-width="4"/>
+<circle cx="236.245" cy="317" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label29" x="508" y="324" fill="#036e69" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.00089</text>
+<line x1="669" y1="317" x2="672.974" y2="317" stroke="#b34718" stroke-width="4"/>
+<circle cx="672.974" cy="317" r="6.4" fill="#b34718" stroke="#fff" stroke-width="1.5"/>
+<text id="label30" x="923" y="324" fill="#b34718" font-size="20" font-weight="400" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">+0.00378</text>
+<text id="label31" x="1010" y="324" fill="#142e49" font-size="19" font-weight="400" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">128 / 128</text>
+<text id="label32" x="28" y="374" fill="#142e49" font-size="20" font-weight="700" text-anchor="start">Mean</text>
+<line x1="255" y1="367" x2="220.056" y2="367" stroke="#036e69" stroke-width="6"/>
+<circle cx="220.056" cy="367" r="6.4" fill="#036e69" stroke="#fff" stroke-width="1.5"/>
+<text id="label33" x="508" y="374" fill="#036e69" font-size="20" font-weight="700" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">−0.00166</text>
+<line x1="669" y1="367" x2="695.750" y2="367" stroke="#b34718" stroke-width="6"/>
+<circle cx="695.750" cy="367" r="6.4" fill="#b34718" stroke="#fff" stroke-width="1.5"/>
+<text id="label34" x="923" y="374" fill="#b34718" font-size="20" font-weight="700" text-anchor="end" font-family="Consolas, Liberation Mono, monospace">+0.02548</text>
+<text id="label35" x="1010" y="374" fill="#142e49" font-size="19" font-weight="700" text-anchor="middle" font-family="Consolas, Liberation Mono, monospace">114 / 121</text>
+<text id="label36" x="28" y="426" fill="#475d76" font-size="18" font-weight="400" text-anchor="start">Each point averages six test books. The horizontal scales differ between panels.</text>
+</g></svg>
