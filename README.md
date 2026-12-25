@@ -1,12 +1,12 @@
 # PCAR
 
-Path-Conditioned Attention Reconciliation (PCAR) studies whether interactions between tokens improve a language model’s predictions. The PyTorch implementations let you switch off an interaction in a trained model, train a control without it, and compare the two under a fixed number of updates or a fixed time limit.
+Path-Conditioned Attention Reconciliation (PCAR) models interactions between token positions in a causal language model. The three PyTorch studies compare two ways to measure its effect. One disables the interaction after training. The other trains a separate model without it, using the same input sequences and training budget.
 
-[Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#what-changes-when-training-time-is-fixed) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1) · [Study guide](GUIDE.md)
+[Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#training-budget-and-test-loss) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1) · [Study guide](GUIDE.md)
 
-## What changes when training time is fixed?
+## Training budget and test loss
 
-In the 25-layer byte model, the centered correction lowered mean test loss slightly after 160 updates. With 4.8 seconds to train, the model without the correction had lower mean loss.
+For the 25-layer byte model in [v0.1c](PCAR_v0.1c/Research.md), the ranking depended on the training budget. The centered interaction reduced mean test loss by 0.00166 nats per byte at 160 updates. With 4.8 seconds of training, it increased mean loss by 0.02548.
 
 | Training budget | Centered | No correction | Seeds favoring centered |
 | --- | ---: | ---: | ---: |
@@ -17,9 +17,9 @@ The scores are mean negative log-likelihood (NLL) across six held-out books and 
 
 ![Change in NLL by seed. The mean difference was −0.00166 at 160 updates and +0.02548 at 4.8 seconds.](docs/budget-comparison.svg)
 
-One run had an outsized effect on the timed mean. For seed `16319`, the centered model completed 64 updates versus 88 for the control and finished with 0.11216 higher NLL. With only four seeds, the timed results give limited evidence about which model will win on another device.
+Seed `16319` accounts for most of the timed difference. In 4.8 seconds the centered model completed 64 updates and the control completed 88. The NLL gap for that seed was +0.11216. GPU load varied across runs, which limits comparisons of training speed.
 
-A second comparison asks whether the trained model actually used the correction. At 160 updates, disabling it in the same checkpoint increased loss in all four seeds, by 0.00563 on average. That effect was larger than the 0.00166 advantage over a separately trained control.
+Disabling the correction in the trained model at 160 updates increased NLL for all four seeds, by 0.00563 on average. Training the control from scratch reduced that gap to 0.00166. The [paired 95% interval](PCAR_v0.1c/Research.md#31-rankings-change-with-scale) for centered minus control was [−0.006355, +0.002892].
 
 [Per-seed logs](PCAR_v0.1c/gpu/lm16.jsonl) · [Aggregate scores](PCAR_v0.1c/gpu/lm16_scores.csv) · [Analysis code](PCAR_v0.1c/gpu/analyze.py)
 
@@ -34,7 +34,7 @@ python -B check_release.py
 
 The check runs offline after installation. It verifies the file hashes, exercises the model APIs and gradients, and recomputes tables from archived runs. A successful run ends with `Verification complete. No GPU training performed.`
 
-### Try a controlled comparison
+### Disable the interaction at inference
 
 In v0.1b, the interaction at position $t$ multiplies a change in keys by a change in values. For each channel, the learned gain $\gamma$ scales the result.
 
@@ -61,19 +61,19 @@ print(full.shape)  # torch.Size([1, 24, 256])
 print((full - off).abs().mean().item())
 ```
 
-The example uses random weights. A nonzero difference shows that the term changes the logits. Measuring prediction quality requires held-out targets.
+This example measures the change in logits at random initialization. The experiments below measure loss on held-out targets.
 
 ## Three experiments
 
-| Study | Research question | Code and evidence |
+| Study | Comparison | Code and results |
 | --- | --- | --- |
-| [v0.1a](PCAR_v0.1a/README.md) | What can a fixed product of the previous two values add to a decoder with block memory? | [Decoder](PCAR_v0.1a/pcar.py) · [Results](PCAR_v0.1a/Research.md) |
-| [v0.1b](PCAR_v0.1b/README.md) | Does a key–value interaction beat a sum-of-squares control or a model trained without correction? | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Results](PCAR_v0.1b/results.csv) |
-| [v0.1c](PCAR_v0.1c/README.md) | Does a query-gated, centered interaction help under different training budgets? How well does a learned decay retain the latest value? | [Residual modules](PCAR_v0.1c/pcar.py) · [Retrieval scores](PCAR_v0.1c/recency/confirm_summary.csv) |
+| [v0.1a](PCAR_v0.1a/README.md) | A product of the two previous values, a square and a mean in a decoder with two memory slots per block. | [Decoder](PCAR_v0.1a/pcar.py) · [Results](PCAR_v0.1a/Research.md) |
+| [v0.1b](PCAR_v0.1b/README.md) | A key–value product, a sum of squares and a control trained without the interaction. | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Results](PCAR_v0.1b/results.csv) |
+| [v0.1c](PCAR_v0.1c/README.md) | A query-gated interaction under two training budgets. A separate memory experiment measures retrieval of the latest value with and without decay. | [Residual modules](PCAR_v0.1c/pcar.py) · [Retrieval scores](PCAR_v0.1c/recency/confirm_summary.csv) |
 
-The three studies share a [PyTorch backbone](pcar_common/backbone.py). The letters identify model variants bundled in a single release.
+All three byte models use the same [backbone implementation](pcar_common/backbone.py).
 
-The [frozen byte model](PCAR_v0.1c/gpu/freeze16_scores.csv) gave lower loss with the sum-of-squares control than with the centered interaction. The [Qwen2.5-7B-Instruct experiments](PCAR_v0.1c/Research.md) evaluated binary readouts with frozen model weights. They do not establish a general improvement in semantic reasoning.
+With the [byte model frozen](PCAR_v0.1c/gpu/freeze16_scores.csv), the sum-of-squares control had lower NLL than the centered interaction. On four new binary tasks with [frozen Qwen2.5-7B-Instruct](PCAR_v0.1c/Research.md#primary-results), the directional interaction reached 80.005% accuracy after 96 updates, compared with 80.322% for LoRA and 80.713% for temperature scaling.
 
 ## Reproduce and benchmark
 
@@ -85,4 +85,4 @@ The [frozen byte model](PCAR_v0.1c/gpu/freeze16_scores.csv) gave lower loss with
 
 Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](GUIDE.md) distinguish weight storage, temporary CUDA allocations and process memory.
 
-The [verified ZIP](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.1/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this guide, its figure and Git configuration. Raw corpora, local caches and third-party model weights are external. The study links above describe the inputs for each replay.
+The [research archive](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.1/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this README, the figure and two Git configuration files. Each study README lists the external datasets and model weights needed for training.

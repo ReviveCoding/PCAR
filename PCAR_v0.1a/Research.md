@@ -1,8 +1,8 @@
-# PCAR v0.1a research notes
+# PCAR v0.1a | Interactions between two previous values
 
-This report preserves the v10 V equations and two validation experiments. K appears only in the equations and comparison tables. Δ is reference NLL minus comparator NLL. Tables reporting the difference for V use V as the reference.
+The [decoder](pcar.py) implements the V variant of PCAR v10. The K variant appears in the derivation and in the archived comparisons. Each table reports $\Delta$ as the negative log-likelihood (NLL) of the reference model minus that of the comparator. Negative values favor the reference.
 
-### 3.1 Encoding temporal relations in values
+## Local attention with lagged values
 
 Let $K_j,V_j$ be the original key and value of a head. Define $U_j=V_{j-1}$ and $B_j=V_{j-2}$, with zeros before the sequence. $J_i$ contains all positions in the current block through time $i$. The implementation computes
 
@@ -15,7 +15,7 @@ K uses $Z_j=K_j$ and V uses $Z_j=B_j$. Retrieval at $j$ transmits content from $
 
 The probabilities $p$ are nonnegative and sum to one. The coordinatewise multiplier $1+Z$ can be negative and has no magnitude bound. There is no separate validity classifier or per-token compute skipping. Access to earlier tokens across block boundaries can confound comparisons with the original HA2. We therefore added square and mean controls with the same information.
 
-### 3.2 Expressivity
+## Expressivity
 
 For one query, write the weighted mean as $E_p$. Then
 
@@ -28,7 +28,7 @@ The last term is the diagonal covariance that depends on keeping the pairs align
 
 In one coordinate of V, the mixed partial derivative of $u(1+b)$ is 1. For $f(u)+g(b)$, both the mixed partial and the four-corner finite difference are zero. For V, the latter equals $(u_1-u_0)(b_1-b_0)$. A plain sum, a sum of independent squares or a one-sided transformation therefore cannot recover this product for every input. Changing the retrieval weights and earlier layers together can remove this restriction.
 
-### 3.3 When should performance change?
+## Change in predictive loss
 
 Let $p$ be the baseline predictive distribution, $y$ the correct label and $d$ the final logit change. Then $p'_j=p_j e^{d_j}/\sum_k p_k e^{d_k}$. Substitution gives
 
@@ -36,19 +36,19 @@ $$
 L'-L=\mathrm{KL}(p\Vert p')-(d_y-E_p d).
 $$
 
-Improvement requires the centered logit gain for the correct label to exceed the cost of changing the distribution. For an optimal classifier, adding joint features $C$ to a mean representation $S$ reduces ideal loss by $H(Y\mid S)-H(Y\mid S,C)=I(Y;C\mid S)$. For an actual classifier, expected log loss equals conditional entropy plus the mean KL error relative to the true conditional distribution. Subtract the new model's additional KL error from the ideal gain. Two large Transformers with the same input information have no guaranteed positive gain. The following experiments isolate the effects that can be identified.
+Improvement requires the centered logit gain for the correct label to exceed the cost of changing the distribution. For an optimal classifier, adding joint features $C$ to a mean representation $S$ reduces ideal loss by $H(Y\mid S)-H(Y\mid S,C)=I(Y;C\mid S)$. For an actual classifier, expected log loss equals conditional entropy plus the mean KL error relative to the true conditional distribution. Subtract the new model's additional KL error from the ideal gain. Two large Transformers with the same input information have no guaranteed positive gain. The experiments below compare the models at matched budgets.
 
-### 3.4 Relation to prior work
+## Relation to prior work
 
-[KV Shifting Attention](https://proceedings.mlr.press/v267/xu25ac.html) includes a one-step lag through a learned linear temporal shift. Both v10 transformations are special cases of the bilinear convolutions of [Dauphin et al.](https://proceedings.mlr.press/v70/dauphin17a.html) with suitable lag filters and biases. We claim no priority for shifts or products. Candidate contributions include reusing existing representations under a two-slot constraint, deriving falsifiable predictions by decomposing the interaction, and combining fixed-time, fixed-update and retrained controls.
+[KV Shifting Attention](https://proceedings.mlr.press/v267/xu25ac.html) includes a one-step lag through a learned linear temporal shift. Both v10 transformations are special cases of the bilinear convolutions of [Dauphin et al.](https://proceedings.mlr.press/v70/dauphin17a.html) with suitable lag filters and biases. The comparison here holds the two memory slots fixed and tests the product against alternatives with access to the same two positions. We retrain each variant and report loss at fixed update counts and fixed training times.
 
 ## Validation experiments
 
 We trained the entire model from scratch on an NVIDIA GeForce RTX 4090 Laptop GPU with PyTorch 2.7.1+cu126. The five layers used width 192, three heads of width 64, block size 32 and FFN width 768. Two 256-byte inputs supplied 512 targets per update. Of 2,265,306 registered parameters in the main comparison, 30 legacy gates were unused. Only the learned linear lag variant, kv, activated the 60 mixing coefficients. Other main variants had 2,265,216 active parameters each. The first three exploratory runs did not register mixing coefficients.
 
-- We concatenated the body bytes of [Project Gutenberg](https://www.gutenberg.org/) books 1661, 2701 and 1342 and sampled random starts. Windows could cross book boundaries. We reset history for each training sequence. Evaluation used 16 evenly spaced windows per book, for 48 windows and 12,288 predicted bytes per main comparison. Books and windows received equal weight. Replications used different book IDs but could share authors or fictional settings. See `evidence.json` for the original SHA-256 values and `README.md` for the edition change in book 1342.
+We concatenated the body bytes of [Project Gutenberg](https://www.gutenberg.org/) books 1661, 2701 and 1342 and sampled random starts. Windows could cross book boundaries. We reset history for each training sequence. Evaluation used 16 evenly spaced windows per book, for 48 windows and 12,288 predicted bytes per main comparison. Books and windows received equal weight. Replications used different book IDs but could share authors or fictional settings. See `evidence.json` for the original SHA-256 values and `README.md` for the edition change in book 1342.
 
-### 4.4 Independently selected learning rates
+### Learning rates selected separately for each model
 
 Books 76, 120 and 174, six seeds, v10 K as reference. We adjusted for eight comparisons. Wins count the seeds won by the reference and the windows won after averaging over seeds.
 
@@ -85,7 +85,7 @@ Direct follow-up comparisons with V used an adjustment for 20 contrasts covering
 | 2.8 s | One-step lag | −0.09297 | [−0.11077, −0.06746] | 6 / 6 |
 | 2.8 s | Previous value squared | −0.03543 | [−0.05280, −0.01735] | 6 / 6 |
 
-### 4.5 Matching both positions and extending training to 1,536 updates
+### Matched inputs and training through 1,536 updates
 
 Books 46, 514 and 1184, six seeds, v0.1a as reference. We adjusted for 15 comparisons. Wins count seeds won by the reference and windows won after averaging over seeds.
 
@@ -124,4 +124,4 @@ Training limit of 4.4 seconds
 
 At 4.4 seconds V beat the two-step square control by 0.0280, 0.0500 and 0.0192 nats on the three books. It won 43 of 48 windows after averaging over seeds. Both paths read the same two positions and retain the previous value. Only one operand in the product changes. Under the time limit V averaged 1,638.0 updates and the control 1,632.7. At exactly 1,536 updates V also won all six seeds. Reversing execution order leaves only three effectively independent blocks, limiting exact tests.
 
-A stronger counterexample is the alternating variant. At 4.4 seconds its mean of 1.87583 was lower than V's 1.88368. At 1,536 updates the two were close at 1.88739 and 1.88685, respectively. The difference remains uncertain under both budgets. Squaring the previous value allowed 106 more updates on average under the time budget, and its adjusted interval relative to V included zero. We retained V as the reference for combining two positions and kept the alternating variant as a strong comparator. The results do not identify a universal winner.
+The alternating variant had the lowest mean NLL at 4.4 seconds, 1.87583 compared with 1.88368 for V. At 1,536 updates the two were close at 1.88739 and 1.88685, respectively. The difference remains uncertain under both budgets. Squaring the previous value allowed 106 more updates on average under the time budget, and its adjusted interval relative to V included zero. V is the reference for the two-position comparisons. Its advantage over the two-step square control did not extend to every alternative.

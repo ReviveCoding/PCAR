@@ -1,28 +1,75 @@
-# PCAR v0.1abc
+# PCAR v0.1abc | Running the experiments
 
 [v0.1a](PCAR_v0.1a/README.md) · [v0.1b](PCAR_v0.1b/README.md) · [v0.1c](PCAR_v0.1c/README.md)
 
-All three studies share one implementation. The release preserves model and parameter names, training seeds, evaluation criteria and historical records. Keep `pcar_common` and all three study directories under the same parent. Local texts and tokens share the `inputs` directory. The archive excludes large model weights and local input copies.
+Run commands from the directory that contains `pcar_common` and all three studies. Put local texts and tokens in `inputs/`. The archive excludes these inputs and third-party weights.
 
-## Nine execution options and their verification
+## Package contents
 
-Comparisons used the previous release's weights, inputs and evaluation order. The architectures and training defaults are unchanged. Faster execution can increase the update count in a timed experiment. Use fixed update counts and the original execution options to reproduce historical measurements. Earlier results appear in separate sections below.
+| Study | Historical name | Model or task | Cost to monitor |
+|---|---|---|---|
+| PCAR_v0.1a | v10 V | Fixed interaction between two prior values and cross-block retrieval | Full history read and mask in the middle layer |
+| PCAR_v0.1b | v15 | C4 difference product, separate long-context memory and Qwen readout | Padding, last-layer projections and attention scope of each control |
+| PCAR_v0.1c | v16 | Centered correction, ablation, semantic and memory experiments | Interaction intermediates and frozen-model input processing |
+
+## Use and verification
+
+Run from the package root. The CPU checks used Python 3.12, PyTorch 2.8.0, NumPy and SciPy. The GPU studies used two PyTorch versions. Each study README documents its training environment, GPU commands and interpretation limits.
+
+```sh
+python -B check_release.py
+python -B check_release.py --inputs inputs
+python -B check_release.py --recency
+python -B benchmark.py --device cuda
+```
+
+The first command checks file integrity, the integrated API, original unit tests and recomputed aggregates. The second also checks source texts, tokens and sampled positions. Add `--model` followed by a local Qwen directory to check its assets. The third command repeats 60 CPU memory training runs. Outputs go to temporary directories. The final command measures default GPU inference. Supply a trusted earlier package root or parent of the three original study directories after `--reference` to alternate both implementations. The benchmark executes Python code from that path.
+
+All three implementations can share a Python process.
+
+```python
+from pcar_common import load_version
+
+a, b, c = [load_version(letter) for letter in 'abc']
+fixed = a.LM()
+pair = b.ByteLM(width=640, depth=25, mode='c4/pair')
+residual = c.C4Residual(heads=10, channels=64, mode='center')
+```
+
+Models a and b operate on bytes. In c, `C4Residual` accepts Q, K and V. Use `replay.py lm` from the c directory for full 25-layer training.
+
+## Shared modules
+
+| Module in pcar_common | Shared behavior | Study-specific behavior |
+|---|---|---|
+| backbone.py | Embeddings, output weights, normalization, QKV, residual blocks, local attention and C4 | History in a, corrections and position signals in b and c |
+| qwen.py | Final-query attention, V and HA features, standardization, role separation and interaction features | Trained readouts, correction objectives and BF16 backward passes |
+| stream.py | Qwen weight streaming, rotary embeddings, 28-layer processing and logits | Batch size 32 for b and 20 for c, memory limits and file names |
+| books.py, integrity.py | Text boundaries, byte tensors, token and sample verification | Restoring book 1342 in a and using the shared edition in b and c |
+| corpus.py | Question construction, option swaps, deduplication and source hashing | Dataset sample counts and random call order |
+| runtime.py, experiment.py | CUDA Graph creation, synchronization, resource checks, isolated working paths and source hashes | Temperature and memory conditions and training budgets |
+
+Standard and fused CUDA training in v0.1b share the loop in `gpu/trial15.py`. The fused version additionally checks the matrix operation budget. Original entry-point names remain unchanged. The v0.1c memory and FLAN experiments remain separate because they use different inputs, objectives and evaluation criteria.
+
+## Inference, training and replay options
+
+The benchmarks below use the same weights, inputs and evaluation order for each pair of runs. Faster kernels can change the number of updates completed under a time limit. For comparisons with the archived losses, use the default paths and match the update count.
 
 | Option | How to use it | When to use it |
 |---|---|---|
-| 1. Reduce padding in b | configure_inference(net, compact_tail=True) | Pad C4 to a multiple of 8 and mem to a multiple of 32. Process complete 128-token blocks and the tail separately. Training and tracing retain the original padding. |
-| 2. Prefetch Qwen layers | `check_qwen.py --prefetch` or `PCAR_PREFETCH=1` during extraction | Load at most one layer ahead on a separate stream. Check available memory and synchronize with events. |
-| 3. Group Qwen attention | `check_qwen.py --gqa` or `PCAR_GQA=1` during extraction | Use native GQA where supported by CUDA. In the tested Windows environment, seven query heads in each of four groups share views of K and V. |
-| 4. Fuse the interaction in b and c | enable_c4_inference(net, relations=True) | Combine C4 with pair, square or center in a single kernel just before output projection during BF16 CUDA evaluation. Tracing and correction removal follow separate paths. |
-| 5. Reuse decoder buffers in a | Decoder(net, ids, buffered=True) | Each decoder owns its buffers. Keep the dtype fixed. State views are valid until the next call. Copy them for longer storage. |
-| 6. FFN and matrix multiplication | `configure_inference(net, pointwise=True)` or `bf16_inference_copy(net)` | The first option tests CPU oneDNN or GPU GELU fusion. The second creates a separate inference model with precomputed BF16 linear weights. |
-| 7. Reduce backward memory in b | Set `compact_backward=True` on `Fused` in `gpu/fused15.py` | Compute filter gradients one plane at a time during optional fused training. This trades time for memory. The original autograd and fused training defaults remain available. |
-| 8. Tile the history read in a | configure_inference(net, history_tile=512) | Each query tile runs SDPA only over eligible earlier blocks. The explicit mask takes O(tile × T/B) space. Total computation retains a quadratic term. |
-| 9. Reuse workers in c | One worker for `scores` and `recency` in `replay.py` | Reset local modules, arguments and paths between stages. Use `--isolated` to restore separate processes. GPU training follows the original procedure. |
+| Reduce padding in b | `configure_inference(net, compact_tail=True)` | Pad C4 to a multiple of 8 and mem to a multiple of 32. Process complete 128-token blocks and the tail separately. Training and tracing retain the original padding. |
+| Prefetch Qwen layers | `check_qwen.py --prefetch` or `PCAR_PREFETCH=1` during extraction | Load at most one layer ahead on a separate stream. Check available memory and synchronize with events. |
+| Group Qwen attention | `check_qwen.py --gqa` or `PCAR_GQA=1` during extraction | Use native GQA where supported by CUDA. In the tested Windows environment, seven query heads in each of four groups share views of K and V. |
+| Fuse the interaction in b and c | `enable_c4_inference(net, relations=True)` | Combine C4 with pair, square or center in a single kernel just before output projection during BF16 CUDA evaluation. Tracing and correction removal follow separate paths. |
+| Reuse decoder buffers in a | `Decoder(net, ids, buffered=True)` | Each decoder owns its buffers. Keep the dtype fixed. State views are valid until the next call. Copy them for longer storage. |
+| FFN and matrix multiplication | `configure_inference(net, pointwise=True)` or `bf16_inference_copy(net)` | The first option tests CPU oneDNN or GPU GELU fusion. The second creates a separate inference model with precomputed BF16 linear weights. |
+| Reduce backward memory in b | Set `compact_backward=True` on `Fused` in `gpu/fused15.py` | Compute filter gradients one plane at a time during optional fused training. This trades time for memory. The original autograd and fused training defaults remain available. |
+| Tile the history read in a | `configure_inference(net, history_tile=512)` | Each query tile runs SDPA only over eligible earlier blocks. The explicit mask takes O(tile × T/B) space. Total computation retains a quadratic term. |
+| Reuse workers in c | One worker for `scores` and `recency` in `replay.py` | Reset local modules, arguments and paths between stages. Use `--isolated` to restore separate processes. GPU training follows the original procedure. |
 
-Import `configure_inference` and `enable_c4_inference` from `pcar_common`. Specify all desired options together on each call to `configure_inference`. The default preserves the original numerical path. FP32 and BF16 rounding can vary across paths, so compare results first on any new device or checkpoint. Distinguish GPU weight storage from activation memory. Keeping both copies on the GPU requires space for both models.
+Import `configure_inference` and `enable_c4_inference` from `pcar_common`. Each call to `configure_inference` resets unspecified options to their defaults. Check rounding on the target device before switching paths. If both FP32 and BF16 copies reside on the GPU, include both sets of weights in the memory budget.
 
-The example starts with an FP32 model on the CPU and leaves it unchanged. Call the interaction fusion function only for the 25-layer byte models in b and c.
+For the 25-layer byte models in b and c, the following example creates a separate GPU model with BF16 linear weights. It takes a trained FP32 `cpu_model` and a batch of byte indices `ids` as inputs.
 
 ```python
 import torch
@@ -121,10 +168,10 @@ Tests used an RTX 4090 Laptop, PyTorch 2.9.1+cu128 and BF16 mixed precision. The
 
 ### Reproducibility and limitations
 
-- We trained the previous and updated releases side by side on GPU using bytes from `book1661.bin`. Each study used seeds 71, 97 and 133, width 128, five layers, batch size two, length 128 and four AdamW updates. The default paths produced identical logits, gradients and updated weights at all 36 update points in nine paired experiments. These checks do not repeat long training at full scale across all seeds or the original time limits.
+- We compared the reference and optimized implementations on GPU using bytes from `book1661.bin`. Each study used seeds 71, 97 and 133, width 128, five layers, batch size two, length 128 and four AdamW updates. The default paths produced identical logits, gradients and updated weights at all 36 update points in nine paired experiments. These checks do not repeat long training at full scale across all seeds or the original time limits.
 - Reducing padding in b preserved CPU logits in these measurements. GPU mixed precision produced differences up to 0.0625. FFN GELU fusion also changed rounding. Historical replays leave these options off even when predicted tokens agree.
 - Backward comparisons with the original optional CUDA operator matched across 42 small cases spanning seven lengths and six corrections. In a larger operation the input gradients matched. Relative L2 differences for filter and gain were at most 1.41 × 10⁻⁷ and 1.47 × 10⁻⁷. Memory fell about 60% while runtime nearly doubled. The original CUDA operator itself approximates PyTorch autograd. Keep the original settings for reproduction.
-- Worker reuse is the default for scoring and CPU memory experiments in c. For b and c, consider fused interactions and separate frozen copies on hardware where you have verified agreement. Choose other options according to memory, input length and numerical tolerance. A frozen copy does not automatically reflect subsequent training.
+- Study c reuses workers for scoring and CPU memory experiments. In b and c, fused interactions and preconverted weights reduce temporary allocations in several configurations. A preconverted model needs a fresh copy after each training update.
 - Using the CPU tile size of 512 on GPU for a incurs many small kernel launches. At 32,768 tokens we also tested tiles of 2,048, 4,096 and 8,192. With 4,096, median GPU latency for the full model fell from 9.54 to 9.00 ms and peak extra allocation from 301.56 to 192.07 MiB. Start with `history_tile=4096` at this length. The comparison used the same data to select candidates, so check other devices and lengths separately.
 - In the table, `a lm` denotes the full model and `a attention` only the middle layer's history read. The final number gives tile size. GQA uses repeated K,V expansion as its reference. The frozen model uses FP32 weights under BF16 mixed precision as its reference. Their memory reductions are not additive.
 
@@ -142,9 +189,9 @@ We ran all 28 layers in PyTorch 2.7.1+cu126 on 312 inputs in the original batche
 
 Run 1 used repeated K,V expansion because Flash was unavailable on Windows. Attempt 3 stopped before completion when the staging directory mixed source versions. We excluded both from the performance comparison. The median of runs 2 and 5 was 71.11 seconds versus 66.03 for runs 4 and 6 (−7.1%). Two runs per condition cannot separate file caching, shared-device load and temperature effects. All five completed runs reproduced every score and choice for 232 archived evaluation inputs. All six feature errors were zero. The other 80 inputs were for training and development. This check provides no new estimate of reasoning accuracy.
 
-## Previous efficiency update
+## Shared execution paths and benchmarks
 
-The reference was the integrated package verified on December 24, 2026. All three studies kept their weight names, initialization order, correction formulas, source selection and evaluation criteria. The goal was to reduce time and temporary storage for the same answer. The update makes no claim of a new accuracy record or superiority to other models.
+The reference implementation for this comparison was the integrated package tested on December 24, 2026. Both implementations used the same parameter names, initialization order, correction formulas, data selection and evaluation criteria.
 
 ### Execution paths
 
@@ -157,9 +204,9 @@ The reference was the integrated package verified on December 24, 2026. All thre
 
 ### GPU acceleration
 
-The default path needs no CUDA compiler. The earlier update reused the existing CUDA kernel's four-tap filter only in the b and c C4 byte models and kept the correction in PyTorch. Move the model to the GPU and set evaluation mode in an environment with NVRTC before the first run. The option leaves training and gradients unchanged.
+The default path needs no CUDA compiler. This benchmark uses the CUDA kernel for the four-tap filter in the b and c C4 byte models. PyTorch computes the correction separately. Move the model to the GPU and set evaluation mode in an environment with NVRTC before the first run. The option leaves training and gradients unchanged.
 
-~~~python
+```python
 import torch
 from pcar_common import load_version, enable_c4_inference
 
@@ -168,19 +215,19 @@ enable_c4_inference(model)
 ids = torch.randint(256, (1, 512), device='cuda')
 with torch.inference_mode(), torch.autocast('cuda', dtype=torch.bfloat16):
     logits = model(ids)
-~~~
+```
 
 In the following commands, PREVIOUS names the directory containing `manifest.json` in the previous integrated package. The benchmark isolates the two common module paths and times only finite, exactly matching outputs. Concurrent GPU use can affect each measurement.
 
-~~~sh
+```sh
 python -B benchmark.py --device cuda --reference PREVIOUS --samples 16 --fused
 python -B benchmark.py --device cuda --reference PREVIOUS --samples 16 --fused --studies c b a --lengths 2048 512
 python -B benchmark.py --device cuda --reference PREVIOUS --samples 12 --studies b c
-~~~
+```
 
 ### GPU measurements
 
-We used an RTX 4090 Laptop, PyTorch 2.9.1+cu128, batch size one, BF16 mixed precision and CUDA Graphs. Both releases received the same initial weights and inputs. Model a measures prompt processing in a five-layer decoder of width 192. Models b and c produce all byte logits from 25 layers of width 640. The table excludes subsequent generation for a, training, compilation and 7B inference.
+We used an RTX 4090 Laptop, PyTorch 2.9.1+cu128, batch size one, BF16 mixed precision and CUDA Graphs. Both implementations used identical initial weights and inputs. Model a measures prompt processing in a five-layer decoder of width 192. Models b and c produce all byte logits from 25 layers of width 640. The table excludes subsequent generation for a, training, compilation and 7B inference.
 
 Each round alternated execution order over 16 measured pairs after two warmup pairs. Each measurement averaged four calls. We report the median of the three round medians, reversing model and length order in round two. Negative latency changes indicate faster execution. Models b and c used the optional CUDA filter. The final column reports a separate round of 12 pairs with the filter disabled.
 
@@ -217,54 +264,7 @@ Including padding, the three shared Qwen input sets contained 8,739, 5,841 and 7
 - GPU retraining from source texts matched the previous package at recorded precision. Study a matched 96 values for seed 10529 at 768 and 1,024 updates. Study b matched 96 for seed 15121 at 160 and 384 updates. Study c matched 30 for seed 16301 at 160 updates across standard, short, long, offset and correction-off conditions. The 1,024 count in a came from an earlier timed run. Its maximum absolute difference from the first historical record was below 5 × 10⁻⁷. These results establish neither all-seed timed reproduction nor faster training. In this timed run, b completed 240 updates and c completed 96.
 - Qwen2.5-7B-Instruct ran 28 layers for 312 inputs with PyTorch 2.7.1+cu126. All 232 archived frozen margins matched. The other 80 inputs served training and development. Six feature types matched across implementations with zero error. All six b readouts returned finite values. Separate CPU checks matched 1,172 outputs and 1,978 gradients across 920 cases.
 - Sixty CPU memory training runs reproduced 192 rows in five tables byte for byte. The maximum absolute difference between the online calculation and an independent expression across 231 positions was below 1.12 × 10⁻¹⁵. For multiple choice, 108 configurations using 624 synthetic examples in two orders at width 768 matched on corrections and validation metrics. This check did not repeat full inference with FLAN weights.
-- We retained the original study logs and tables. The `efficiency` section of `evidence/measurements.json` contains the new measurements and raw timings for this update. Earlier integration results retain their original entries. `gpu/lineage.json` distinguishes code hashes for the first experiment, previous integration and updated implementation.
-
-## Package contents
-
-| Study | Historical name | Retained functionality | Cost to monitor |
-|---|---|---|---|
-| PCAR_v0.1a | v10 V | Fixed interaction between two prior values and cross-block retrieval | Full history read and mask in the middle layer |
-| PCAR_v0.1b | v15 | C4 difference product, separate long-context memory and Qwen readout | Padding, last-layer projections and attention scope of each control |
-| PCAR_v0.1c | v16 | Centered correction, ablation, semantic and memory experiments | Interaction intermediates and frozen-model input processing |
-
-## Use and verification
-
-Run from the package root. The CPU checks used Python 3.12, PyTorch 2.8.0, NumPy and SciPy. The GPU studies used two PyTorch versions. Each study README documents its training environment, GPU commands and interpretation limits.
-
-~~~sh
-python -B check_release.py
-python -B check_release.py --inputs inputs
-python -B check_release.py --recency
-python -B benchmark.py --device cuda
-~~~
-
-The first command checks file integrity, the integrated API, original unit tests and recomputed aggregates. The second also checks source texts, tokens and sampled positions. Add `--model` followed by a local Qwen directory to check its assets. The third command repeats 60 CPU memory training runs. Outputs go to temporary directories. The final command measures default GPU inference. Supply a trusted earlier package root or parent of the three original study directories after `--reference` to alternate both implementations. The benchmark executes Python code from that path.
-
-All three implementations can share a Python process.
-
-~~~python
-from pcar_common import load_version
-
-a, b, c = [load_version(letter) for letter in 'abc']
-fixed = a.LM()
-pair = b.ByteLM(width=640, depth=25, mode='c4/pair')
-residual = c.C4Residual(heads=10, channels=64, mode='center')
-~~~
-
-Models a and b operate on bytes. In c, `C4Residual` accepts Q, K and V. Use `replay.py lm` from the c directory for full 25-layer training.
-
-## Shared modules
-
-| Module in pcar_common | Shared behavior | Study-specific behavior |
-|---|---|---|
-| backbone.py | Embeddings, output weights, normalization, QKV, residual blocks, local attention and C4 | History in a, corrections and position signals in b and c |
-| qwen.py | Final-query attention, V and HA features, standardization, role separation and interaction features | Trained readouts, correction objectives and BF16 backward passes |
-| stream.py | Qwen weight streaming, rotary embeddings, 28-layer processing and logits | Batch size 32 for b and 20 for c, memory limits and file names |
-| books.py, integrity.py | Text boundaries, byte tensors, token and sample verification | Restoring book 1342 in a and using the shared edition in b and c |
-| corpus.py | Question construction, option swaps, deduplication and source hashing | Dataset sample counts and random call order |
-| runtime.py, experiment.py | CUDA Graph creation, synchronization, resource checks, isolated working paths and source hashes | Temperature and memory conditions and training budgets |
-
-Standard and fused CUDA training in v0.1b share the loop in `gpu/trial15.py`. The fused version additionally checks the matrix operation budget. Original entry-point names remain unchanged. The v0.1c memory and FLAN experiments remain separate because they use different inputs, objectives and evaluation criteria.
+- [Raw timings](evidence/measurements.json) are grouped under `efficiency`. The [source hashes](PCAR_v0.1c/gpu/lineage.json) identify the versions used in the individual studies and the shared implementation.
 
 ## Computational cost
 
@@ -279,9 +279,9 @@ Let T denote token count, d hidden width, L layer count and B fixed block length
 | Qwen readout | Final-query interaction features cost O(Td) at a fixed head count. Earlier prefill still requires quadratic causal attention and per-layer weight transfers. |
 | Semantic and memory experiments | FLAN incurs frozen inference and feature generation costs. The memory model uses prefix sums for one query and stores intermediate states linear in length during full training. |
 
-v0.1a now copies only the state needed after each layer. Previously every layer's K and V referenced the original QKV storage. The v0.1c interaction readout skips unused attention outputs. Preparing V and HA together requires one attention computation. The last Qwen layer reuses QKV with the original batch sizes and sorting. These changes leave the trainable parameter count intact.
+In v0.1a each layer copies the decoder state it needs so that the key and value views can release the original QKV storage. The v0.1c interaction readout skips unused attention outputs. Preparing V and HA together requires one attention computation. The last Qwen layer reuses QKV with the original batch sizes and sorting. These changes leave the trainable parameter count intact.
 
-## GPU measurements from the earlier integration
+## Standalone and integrated GPU implementations
 
 We compared the original and integrated models at identical initialization on an RTX 4090 Laptop GPU with PyTorch 2.9.1+cu128, BF16 mixed precision and batch size one. CUDA Graph runs alternated order. After two warmup pairs we took the median of 12 pairs, averaging four calls per measurement. Model a measures initialization of a five-layer, width-192 decoder. Models b and c return all logits from 25 layers of width 640. The a measurements exclude additional generated tokens. These are within-study comparisons.
 
@@ -303,12 +303,12 @@ All six conditions matched outputs exactly. The small timing differences and lar
 
 After each layer we summed unique tensor storage retained by the cache and recorded the maximum. At 2,048 tokens the peak fell 99.08%. The calculation excludes weights, other activations and allocator reserves. This percentage applies only to transient cache retention.
 
-## Earlier integration checks
+## Integration tests
 
 - We scanned for functions and methods of at least five lines with the same name and syntax tree across Python files. Of 20 original duplicate groups, 17 spanned studies. None remained after integration under that criterion. The count excludes semantic duplicates with different names or expressions.
 - CPU comparisons matched byte-model states, outputs and parameter gradients across 118 conditions, 100 incremental decoding steps and 60 streaming chunks. Qwen operations matched 222 output tensors and 591 gradient tensors exactly in 144 conditions.
 - Study a compared 96 windows at 768 updates and the historical stopping count for seed 10529. Maximum absolute NLL difference was below 4.97 × 10⁻⁷. In b, seed 15121 matched the recorded precision of the previous standalone replay at 160 and 384 updates. The fused implementation ran fixed-step, matrix-budget and timed paths at seed 15263. In c, 0/center with seed 16301 matched all 30 archived evaluation values after 160 updates.
 - The 7B check ran 28 layers on 312 inputs. All 232 recorded logits matched. The maximum error for six correction features was zero. The remaining 80 inputs were training and development examples. The check excluded all-seed retraining of the full correction.
-- We recomputed 1,602 rows across 13 tables from six historical GPU logs. These representative seeds cover less than the all-seed results in the study READMEs. Timed update counts, nondeterministic gradients in 0/short and unavailable raw logs for some auxiliary studies remain limitations.
+- We recomputed 1,602 rows across 13 tables from six historical GPU logs. The study READMEs list the additional seeds used for replication. Timed update counts, nondeterministic gradients in 0/short and unavailable raw logs for some auxiliary studies remain limitations.
 
-See `evidence/measurements.json` for measurements. Original study logs and result tables are unchanged. `manifest.json` records the release hashes. You can modify the experiments for further research. The release check reports any changes to tracked files.
+[Measurement records](evidence/measurements.json) contain the per-run timings. `check_release.py` compares each tracked file with its SHA-256 digest in [manifest.json](manifest.json).

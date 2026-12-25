@@ -1,41 +1,32 @@
-# PCAR v0.1b results
+# PCAR v0.1b | Key and value differences in C4
 
-This study was originally called v15. Model and experiment names in the tables and equations follow the historical records. See [README.md](README.md) for commands and evidence coverage.
+December 24, 2026 · [Reproduction instructions](README.md) · [Results](results.csv) · [Input hashes](provenance.json)
 
-December 24, 2026 | Path-Conditioned Attention Reconciliation | Analysis and empirical validation
+The 25-layer byte model multiplies a difference between two keys by a difference between two values. The logs call this model v15. At 160 updates, the product reduced negative log-likelihood (NLL) relative to a separately trained C4 model without the product in all ten paired runs. The mean difference was −0.005110 nats per byte. This comparison pools six original seeds and four additional CUDA seeds post hoc.
 
-## Findings
+At 384 updates, the difference for the six original seeds was −0.00349, with a 95% interval of [−0.01243, +0.00366]. Most of the reduction from v14 came from changing the backbone. C4 without the interaction accounted for about 97.5% of the difference in this comparison.
 
-The clearest v15 gain appeared early in training the 25-layer language model. At 7B the correction was strong enough to change predictions but often moved them in the wrong direction on new tasks. The evidence does not justify replacing the existing path by default.
+| Experiment | Observed difference |
+|---|---|
+| C4 and v14 | Mean NLL fell from 2.086318 to 1.947935 at 384 updates and from 2.212176 to 2.076056 at 11.2 seconds. |
+| Removing the interaction after training | Disabling the product at the 11.2-second checkpoint raised loss in all six seeds. |
+| Retraining the controls | At 160 updates, v15 had lower loss than the square control in 8/10 runs and the LFM2-style control in 9/10. Only 1/4 fused runs favored v15 over the square control at 6.4 seconds. |
+| Frozen Qwen2.5-7B-Instruct | At 1.35 seconds, accuracy was 90.372% for v15, 89.721% for summed squares and 89.808% for free squares. Disabling the correction gave 90.654%. Frozen logits alone gave 90.842%. |
+| Decision changes | On the four new tasks at 1.35 seconds, the correction fixed 73 errors and introduced 112. The square control also outperformed the interaction on a separate natural language inference task. |
 
-| Question | Observation | Assessment |
-|---|---|---|
-| Did v15 recover the v14 loss? | After 384 updates, 25-layer NLL fell from 2.086318 to 1.947935. At 11.2 seconds it fell from 2.212176 to 2.076056. | Supported for the tested language model |
-| Does the interaction itself help? | Disabling it at fixed weights hurt all six seeds. At 160 updates it beat a retrained uncorrected model on all ten seeds. | Supported for early training and the tested checkpoints |
-| Does it beat the square and LFM2-style controls? | The pooled 160-update comparison gave 8/10 and 9/10 wins. Intervals included zero at 384 updates. At 6.4 seconds with fusion it beat the square control once in four seeds. | No consistent advantage established |
-| Does it beat squares at 7B? | At 1.35 seconds accuracy was 90.372% versus 89.721% for summed squares and 89.808% for free squares. Removing the correction at fixed weights gave 90.654%. Frozen logits gave 90.842%. | Higher than some comparators, with no isolated causal benefit established |
-| Did general semantic reasoning improve? | On four new tasks it fixed 73 decisions and broke 112. It also trailed the square control on a separate NLI test. | Unproven |
-| Did linear scaling and throughput hold? | Fixed-width C4 and global memory scale linearly with length. Main operation count increased about 19.5% over the compressed model. | Scaling preserved. Measured efficiency depends on length and implementation. |
+The LFM2-style control combines short convolutions and global attention in the same byte model and trainer. We trained all 25 layers of the byte model, about 123.16 million parameters. At 7B, we kept the public Qwen weights frozen and trained only the readout. The experiments measure next-byte loss and binary decisions. They do not address generative reasoning over long contexts or full-model 7B training.
 
-### Recommendations
+### Cost and transfer
 
-1. Keep C4 as a candidate for short 25-layer training runs and v14 for smaller compute budgets. Pooling ten seeds was post hoc. Test independent books and longer training before generalizing.
-2. Leave the final-layer correction off by default at 7B. Preserve the validated path for accuracy. For probability quality, first compare with learning just an intercept and slope on the same inputs. A larger readout signal can point the wrong way outside the development domain.
-3. Separate the sign of the interaction, decision-boundary crossings and retraining effects. Individual operators have exact equivalents in prior work. A useful next experiment would withhold entire semantic tasks during training, learn how to transfer correction direction and test whether its sign holds on separate tasks.
+C4 and its global memory extension scale linearly with sequence length at fixed width. The main operation count was about 19.5% higher than for compressed v14. At batch size one and length 16,384, median forward time was 162.7 ms for fused C4, 241.5 ms for the LFM2-style control and 134.8 ms for compressed v14. The models differ in how far back they can retrieve information.
 
-The LFM2-style control combines short convolutions and global attention within the same byte model and trainer. It is not a comparison with a public LFM2 checkpoint. We ran public 7B weights with the backbone frozen. The largest model trained end to end had 25 layers and about 123.16 million parameters. The study does not cover new human evaluations, generative long-context reasoning or long full-parameter 7B training.
-
-### Interpretation
-
-The 7B follow-up fixed 19 decisions and broke 13. The entire net gain of six came from inputs whose original score was zero. Among non-ties, two decisions improved and two worsened. A small accuracy gain alone cannot establish new reasoning ability.
-
-At batch size one and length 16,384, median forward time for the fused 25-layer model was 162.7 ms, between the LFM2-style model at 241.5 ms and compressed v14 at 134.8 ms. C4 has limited context reach. This comparison does not hold long-range retrieval performance constant.
+The 7B follow-up corrected 19 decisions and introduced 13 errors. All six net improvements came from inputs with an original score of zero. Among non-ties, two decisions improved and two worsened. The sign of a correction learned on development tasks can reverse on other tasks. A separate evaluation on unseen tasks would help distinguish this effect from changes in calibration.
 
 ## End-to-end training of the 25-layer model
 
 We trained all 25 layers from random initialization with width 640, batch size one and length 512. Targets were UTF-8 bytes. Main experiments matched initialization seeds and starting positions, reversing execution order within each seed pair. Six fixed windows in each of eight test books gave 24,576 next-byte targets. Lower mean natural-log loss is better.
 
-[Project Gutenberg](https://www.gutenberg.org/) training books were 1661, 2701 and 1342. Development used 11 and 84. The held-out books were 125, 1952, 203, 236, 4300, 1268, 36 and 55. See `provenance.json` for hashes. We retrained both v14 models on this protocol rather than reusing earlier scores. All results still reflect short training with length 512.
+[Project Gutenberg](https://www.gutenberg.org/) training books were 1661, 2701 and 1342. Development used 11 and 84. The held-out books were 125, 1952, 203, 236, 4300, 1268, 36 and 55. See `provenance.json` for hashes. We retrained both v14 models under the same protocol. All results still reflect short training with length 512.
 
 We explored architecture and runtime in 17 development runs. On the second seed, C3 corrected all 19 eligible layers, reaching development loss 2.20245 in 6.54 seconds. C4 corrected six layers, reaching 2.20661 in 5.80 seconds. We chose C4 before testing based on cost. A single development seed cannot establish optimality. As in v14, we used AdamW at 0.00045 with 64 linear warmup steps and a gradient norm limit of 2.
 
@@ -160,7 +151,6 @@ We cached final-layer QKV and the input to the last block. Timings use graph rep
 
 The table cannot establish end-to-end 7B latency or training throughput. The shared first 27 layers and final QKV projection had already run. Comparing only time caps misses precomputation, while comparing only update counts misses actual speed differences.
 
-
 At length 16,384, fused C4 throughput was about 1.09 times the original implementation and 1.48 times short with global attention. It took about 20.7% longer than compressed v14. C4's limited reach gives it different context access from global models. The extension with distant statistics had a median of 184.9 ms.
 
 The first 7B measurement showed a large B1 difference between v15 and square. Interleaved medians were 1.4765 and 1.4776 ms. The 0.0011 ms gap has little practical significance. Interleaved latency fell about 5.9% at B1 and 14.6% at B64 relative to v14. Both batches were slower than HA2 and fixed V. The discrepancy between rounds makes the initial ranking unreliable.
@@ -220,7 +210,7 @@ Accuracy and both-orders accuracy are in percentage points. NLL uses natural log
 | 1.35 s | Free squares | +0.564 [+0.101, +1.128] | -0.01303 [-0.01781, -0.00876] | +1.693 [+0.738, +2.821] |
 | 1.35 s | Disabled at fixed weights | -0.282 [-0.658, +0.072] | +0.00562 [+0.00341, +0.00788] | -0.839 [-1.476, -0.231] |
 
-We also recorded two-sided seed-level sign-flip tests with Holm adjustment for five primary controls, three metrics and two budgets. With six seeds the smallest possible two-sided p-value is 0.03125, above the first Holm threshold of 0.05/30. This design cannot establish adjusted significance. Report uncertainty and effect size together. Lack of significance does not establish no difference. Table intervals are individual intervals.
+We also recorded two-sided seed-level sign-flip tests with Holm adjustment for five primary controls, three metrics and two budgets. With six seeds the smallest possible two-sided p-value is 0.03125, above the first Holm threshold of 0.05/30. No test can pass that threshold with six seeds. The tables give individual intervals for each effect. The adjusted tests have little power to distinguish small effects from zero.
 
 ### Decisions crossing the correctness boundary
 
@@ -262,7 +252,7 @@ At 78 updates, the mean additional coefficient was +0.4412. Refitting with the c
 
 At 1.35 seconds, the mean additional coefficient was +0.2763. Refitting with the cross term gave 89.967% accuracy and 0.24503 NLL. Refitting without it gave 89.981% and 0.24610.
 
-## What changed at 7B and what remains unresolved
+## Effects on the 7B decision margin
 
 ### The correction reached the decision boundary
 
@@ -294,7 +284,7 @@ Let z be the logit with the correction off and d the additional logit. Define L(
 
 On the new tasks, both the first-order term (+0.001591) and curvature (+0.004025) increased loss. By convexity, no positive shared scale can improve on a scale of zero in this setting. At 78 fixed updates, the first-order term was also positive (+0.000918). The claim applies only to the fixed correction vector and evaluation sample. Query-specific coefficients or different learned features remain possible.
 
-Under the time limit, enabling the correction changed accuracy by −0.087 pp on HellaSwag, −0.145 pp on ARC-Challenge, −0.116 pp on OpenBookQA and −0.781 pp on PIQA. PIQA accounted for most of the damage, but all four tasks moved in the same direction. On context reversals, WinoGrande NLL improved with unchanged accuracy, while BCOPA-CE accuracy fell by −0.217 pp. Training and development excluded items from the four primary tasks. Transfer beyond English binary choices or to other backbone families remains unproven.
+Under the time limit, enabling the correction changed accuracy by −0.087 pp on HellaSwag, −0.145 pp on ARC-Challenge, −0.116 pp on OpenBookQA and −0.781 pp on PIQA. PIQA had the largest decline. On context reversals, WinoGrande NLL improved with unchanged accuracy, while BCOPA-CE accuracy fell by 0.217 pp. Training and development excluded items from the four primary tasks. Transfer beyond English binary choices or to other backbone families remains unproven.
 
 ## Separate follow-up experiment at 7B
 
@@ -302,11 +292,11 @@ After seeing the primary results, we added a variant that separates prediction d
 
 We assigned alternating signed relation features to two channel groups. Let d and h be their respective readouts and z the V path score calibrated using only a positive slope. Then
 
-\[
+```math
 z'=z\exp(0.5\tanh h)+0.2\tanh d.
-\]
+```
 
-The first term changes confidence while preserving the sign of the score. The second can change the sign. If \(|z|>0.2\exp(0.5)\approx0.32975\), then \(|z\exp(0.5\tanh h)|>0.2\), so the decision cannot change. This guarantee holds even when the main path is wrong. It limits both the errors that can be fixed and the correct predictions that can be lost. The reference is the score from the same trained weights with the correction disabled. The guarantee does not extend to frozen Qwen's raw scores.
+The first term changes confidence while preserving the sign of the score. The second can change the sign. If $|z|>0.2\exp(0.5)\approx0.32975$, then $|z\exp(0.5\tanh h)|>0.2$, so the decision cannot change. This guarantee holds even when the main path is wrong. It limits both the errors that can be fixed and the correct predictions that can be lost. The reference is the score from the same trained weights with the correction disabled. The guarantee does not extend to frozen Qwen's raw scores.
 
 We matched compute across the cross term, sum of squares, linear and free quadratic variants. We trained them with CE alone and no intercept. V without correction and HA2 also used no intercept. The original v15 CE row retains its intercept. For each of 7 methods we compared two learning rates on a development seed, then trained for 78 updates on each of 6 new seeds. This post hoc comparison matched update counts. We did not repeat the time-matched experiment.
 
@@ -323,7 +313,6 @@ We matched compute across the cross term, sum of squares, linear and free quadra
 | Separate sign and confidence | 76.969 | 0.477673 | 74.503 | 0.450 |
 
 Enabling this term with the model state fixed produced 19 fixes and 13 regressions. Giving equal weight to the three tasks yielded an accuracy difference of +0.0420 pp [-0.1506, +0.2392] and an NLL difference of +0.001042 [-0.000294, +0.002480]. We computed the intervals from 6,000 paired resamples. We report this post hoc variant separately from the primary evaluation.
-
 
 We split the 19 fixes and 13 regressions by whether the original scores were tied. Of 43 decisions with a zero score before correction, 17 improved and 11 regressed. Among nonzero scores, 2 improved and 2 regressed. All 6 net additional correct decisions came from ties. Task weights differ, so this count cannot be converted directly into the reported accuracy difference. These results do not establish better reasoning when the original scores already favored one choice.
 
@@ -370,159 +359,153 @@ At fixed depth, the default C4 cannot reach distant tokens directly. The global 
 
 The benefit of widening the key score gap applies only to this synthetic distribution. Sharpening can also amplify a strong distractor. The cost of the global path in the full model and this retrieval experiment require separate interpretation.
 
-## Reproduction and scope of citation
+## Data and replication
 
-See `results.csv` for the primary comparisons, `provenance.json` for input and model versions, and `large` for the trained output heads. Diagnostic values reflect the runs at the time of reporting. The archive omits large backbone weights and intermediate caches.
+[results.csv](results.csv) contains the primary comparisons. [provenance.json](provenance.json) records the inputs and model revisions. The [large](large/) directory contains the trained readouts. The archive excludes backbone weights and intermediate caches. The reported scores come from these experiments and, where indicated, from reanalysis of v14 runs.
 
-The mathematical appendix below compares prior work. External references establish the shared design elements and comparison context. All reported numbers come from our experiments or from reanalysis of archived v14 results where indicated. They are independent of official leaderboard scores.
+## Mathematical appendix
 
----
+### Loss decomposition
 
-# PCAR v0.1b mathematics and implementation
+We compare models trained with the same inputs to separate the change in the backbone from the effect of adding the product. Each difference below uses the same evaluation set. Negative values favor the first model.
 
-December 24, 2026 | Independent research | Path-Conditioned Attention Reconciliation
-
-## 1. Hypothesis
-
-With the architecture and inputs held fixed, does adding signed dependence between two roles improve prediction beyond the effects of individual importance and the sum of squares? We distinguish three differences. Negative differences indicate lower loss.
-
-\[
+```math
 \begin{aligned}
 \Delta_\mathrm{total}&=L(M_\times)-L(M_{14}),\\
 \Delta_\mathrm{relation}&=L(M_\times)-L(M_\mathrm{none}),\\
 \Delta_\mathrm{backbone}&=L(M_\mathrm{none})-L(M_{14}).
 \end{aligned}
-\]
+```
 
-The first difference equals the sum of the second and third. Each compares retrained models. We prioritize experiments that change one identified condition at a time. A separate comparison switches off only the correction at fixed weights to measure the model's reliance on it. Because the main path has adapted to the correction, this comparison cannot estimate the gain from retraining.
+The total difference is the sum of the interaction and backbone differences. Each term compares separately trained models. Disabling the interaction at fixed weights measures how much the trained model relies on it. Retraining allows the shared weights to adapt.
 
-## 2. Decomposing the v14 loss
+### Decomposing the v14 loss
 
-### 2.1 Quadratic control
+#### Quadratic control
 
-Let \(u,v\) be the two v14 contrasts. A single sign change between the same squares \(A=(u+v)^2,B=(u-v)^2\) yields the relation term \(C=(A-B)/4=uv\) or the energy \(E=(A+B)/4=(u^2+v^2)/2\). They have different symmetries. Under \(v\mapsto-v\), \(C\) changes sign and \(E\) stays fixed.
+Let $u,v$ be the two v14 contrasts. A single sign change between the same squares $A=(u+v)^2,B=(u-v)^2$ yields the relation term $C=(A-B)/4=uv$ or the energy $E=(A+B)/4=(u^2+v^2)/2$. They have different symmetries. Under $v\mapsto-v$, $C$ changes sign and $E$ stays fixed.
 
-Let \(z\) be the main prediction, \(h\) a candidate correction and \(e=y-z\) the error. The optimal real coefficient and the resulting reduction in squared error are
-\[
+Let $z$ be the main prediction, $h$ a candidate correction and $e=y-z$ the error. The optimal real coefficient and the resulting reduction in squared error are
+```math
 a^\star=\frac{\mathbb E[eh]}{\mathbb E[h^2]},\qquad
 G(h)=\frac{(\mathbb E[eh])^2}{\mathbb E[h^2]}
-\]
-If the denominator vanishes, the reduction is zero. Expand \(\mathbb E[(e-ah)^2]\) and complete the square to obtain the result. When refitting the linear main path, first residualize both \(e,h\) against it. A relation term cannot win if its normalized error alignment falls below that of the energy. When the error is conditionally symmetric in the sign of \(v\), the cross term can cancel in expectation.
+```
+If the denominator vanishes, the reduction is zero. Expand $\mathbb E[(e-ah)^2]$ and complete the square to obtain the result. When refitting the linear main path, first residualize both $e,h$ against it. A relation term cannot win if its normalized error alignment falls below that of the energy. When the error is conditionally symmetric in the sign of $v$, the cross term can cancel in expectation.
 
-Logit loss imposes a stricter condition. For \(\ell(z,y)=\log(1+\exp z)-yz\), we have
+Logit loss imposes a stricter condition. For $\ell(z,y)=\log(1+\exp z)-yz$, we have
 
-\[
+```math
 \ell(z+d)-\ell(z)=(\sigma(z)-y)d+
 d^2\int_0^1 (1-s)\sigma(z+sd)(1-\sigma(z+sd))\,ds.
-\]
+```
 
-The second term lies between zero and \(d^2/8\). Thus mean signed alignment \(\mathbb E[(y-\sigma(z))d]>\mathbb E[d^2]/8\) is sufficient. Failure to meet this condition alone is inconclusive. If mean alignment is nonpositive, no positive shared scale can reduce the loss. For multiclass problems, replace \(\sigma-y\) with \(p-e_y\) and use \(\mathrm{diag}(p)-pp^\top\) for the curvature.
+The second term lies between zero and $d^2/8$. Thus mean signed alignment $\mathbb E[(y-\sigma(z))d]>\mathbb E[d^2]/8$ is sufficient. Failure to meet this condition alone is inconclusive. If mean alignment is nonpositive, no positive shared scale can reduce the loss. For multiclass problems, replace $\sigma-y$ with $p-e_y$ and use $\mathrm{diag}(p)-pp^\top$ for the curvature.
 
 On v14 counterfactual pairs under the time limit, the spread correction had a first-order term of −0.00000434 and a curvature cost of +0.00002299. By convexity, all shared scales at or above the original magnitude give higher loss than disabling the correction, provided the observed residual direction stays fixed.
 
-### 2.2 How information is lost
+#### Information loss
 
-For the two v14 partitions, fix \(p_i,q_j\) and let \(P_A=\sum_{i\in A}p_i\), \(Q_B=\sum_{j\in B}q_j\). Then
+For the two v14 partitions, fix $p_i,q_j$ and let $P_A=\sum_{i\in A}p_i$, $Q_B=\sum_{j\in B}q_j$. Then
 
-\[
+```math
 u=\tfrac12 P_A\mathrm{Cov}_{p|A}(x,V),\qquad
 v=\tfrac12 Q_B\mathrm{Cov}_{q|B}(y,V).
-\]
+```
 
-Taking a product multiplies both set masses and both covariances. The signal shrinks if active mass concentrates on one side or if keys or values vary little. Reading the same values on both sides as \(\sum_{ij}\Delta_{ij}V_i\odot V_j\) exactly cancels the antisymmetric part of \(\Delta\). To see this, swap the indices and average the two expressions.
+Taking a product multiplies both set masses and both covariances. The signal shrinks if active mass concentrates on one side or if keys or values vary little. Reading the same values on both sides as $\sum_{ij}\Delta_{ij}V_i\odot V_j$ exactly cancels the antisymmetric part of $\Delta$. To see this, swap the indices and average the two expressions.
 
-The uniform prefix operator has the form \(16\tanh(Q)U_AU_B/(t(t-1))\) per scalar channel, where \(U_A=\tfrac12\sum_{i\in A}(x_i-\bar x_A)(V_i-\bar V_A)\) and the other side is analogous. Assume \(|x_i|\le1,|V_i|\le M\) and fix all other states and the final query. Changing one token in each partition gives an absolute mixed finite difference at most \(64 M^2/[t(t-1)]\). This follows from the separable product and a bound of \(2M\) on the change at one position in each set. The bound covers the direct effect of a single sparse pair. It does not cover simultaneous changes to multiple pairs or recomputation of earlier layers.
+The uniform prefix operator has the form $16\tanh(Q)U_AU_B/(t(t-1))$ per scalar channel, where $U_A=\tfrac12\sum_{i\in A}(x_i-\bar x_A)(V_i-\bar V_A)$ and the other side is analogous. Assume $|x_i|\le1,|V_i|\le M$ and fix all other states and the final query. Changing one token in each partition gives an absolute mixed finite difference at most $64 M^2/[t(t-1)]$. This follows from the separable product and a bound of $2M$ on the change at one position in each set. The bound covers the direct effect of a single sparse pair. It does not cover simultaneous changes to multiple pairs or recomputation of earlier layers.
 
-### 2.3 Why score changes failed to improve 7B accuracy
+#### Score changes and 7B accuracy
 
-Assign ties to A. A fix requires exactly \(z\le0,z+d>0\) when B is correct or \(z>0,z+d\le0\) when A is correct. The condition \(|d|\ge |z|\) is necessary. Direction and tie handling also matter. We record correction magnitude, direction, boundary crossings and losses of previously correct decisions separately.
+Assign ties to A. A fix requires exactly $z\le0,z+d>0$ when B is correct or $z>0,z+d\le0$ when A is correct. The condition $|d|\ge |z|$ is necessary. Direction and tie handling also matter. We record correction magnitude, direction, boundary crossings and losses of previously correct decisions separately.
 
 Under the time limit on the three primary v14 tasks, scores changed for only 159 of 10,944 decisions. Among 2,810 original errors, 23 moved toward the answer and none crossed the boundary. One previously correct decision regressed. Even with an optimal nonnegative scale per original item and seed, the ceiling was 76.780961%, below the quadratic's 76.792090%. The exact maximum under a single shared scale was 76.57719%. These sample bounds do not extend to the population or to retrained models.
 
-For each input, if \(d=0\), no scale can change its score. If \(d\ne0\), the sole threshold is \(-z/d\). Checking every nonnegative threshold and intervening interval gives the finite-sample optimum for a shared scale. With arbitrary nonnegative scales per item, the ceiling equals the original fraction correct plus the fraction of all decisions that were wrong but could move toward the answer. The resampling interval for the difference between this ceiling and the quadratic was [−0.538, +0.501] pp. The tiny sample difference and the structural limitation are distinct.
+For each input, if $d=0$, no scale can change its score. If $d\ne0$, the sole threshold is $-z/d$. Checking every nonnegative threshold and intervening interval gives the finite-sample optimum for a shared scale. With arbitrary nonnegative scales per item, the ceiling equals the original fraction correct plus the fraction of all decisions that were wrong but could move toward the answer. The resampling interval for the difference between this ceiling and the quadratic was [−0.538, +0.501] pp. The tiny sample difference and the structural limitation are distinct.
 
 The time-matched NLL difference between v14 pair and v13 cross was −0.019920. Swapping the raw scores and affine calibrations between the models and averaging over both orders attributed −0.024881 to calibration and +0.004961 to raw scores. Enabling the relation term at fixed state changed NLL by −0.0000295. The affine calibration has a positive slope and an intercept. Adjusting temperature and intercept can reduce loss without improving the ranking.
 
-### 2.4 Explaining the gap to the LFM2-style hybrid
+#### Comparison with the LFM2-style hybrid
 
-The outer 24 layers of compact v14 use \(a+a\odot b\) with \(a=V_{t-1},b=V_{t-2}\). The mixer alone has zero direct derivative with respect to \(V_t\). The residual connection retains current information. The LFM2-inspired control uses \(q_t\odot\sum_{j=0}^3 w_j\odot k_{t-j}\odot v_{t-j}\) in 19 layers. It separates \(k_t,v_t\) and can learn the coefficients at each lag. Another 6 layers use global causal attention.
+The outer 24 layers of compact v14 use $a+a\odot b$ with $a=V_{t-1},b=V_{t-2}$. The mixer alone has zero direct derivative with respect to $V_t$. The residual connection retains current information. The LFM2-inspired control uses $q_t\odot\sum_{j=0}^3 w_j\odot k_{t-j}\odot v_{t-j}$ in 19 layers. It separates $k_t,v_t$ and can learn the coefficients at each lag. Another 6 layers use global causal attention.
 
 In the 22.4-second v14 experiment, the prefix minus short difference was +0.087710 NLL. With the same prefix weights and correction off, the gap to short was +0.087832. Restoring the correction changed it by −0.000122. The correction alone explains little of the gap. Layer-specific QKV, filters, global communication and parameter counts all changed together, preventing attribution to a single cause.
 
-## 3. v15 architecture
+### v15 architecture
 
-### 3.1 Shared principle
+#### Joint weights with fixed marginals
 
-Let \(p,q\) each have unit mass on disjoint supports. For \(x_i,y_j\in[-1,1]\), define
-\[
+Let $p,q$ each have unit mass on disjoint supports. For $x_i,y_j\in[-1,1]$, define
+```math
  f_i=p_i(x_i-\mathbb E_p x)/2,\quad
  g_j=q_j(y_j-\mathbb E_q y)/2,\quad
  P_{ij}=p_i q_j+\lambda f_i g_j,\qquad |\lambda|\le1
-\]
-Since \(\sum_i f_i=\sum_jg_j=0\) and \(|f_i|\le p_i,|g_j|\le q_j\), every probability is nonnegative and both marginals and total mass are preserved. Disjoint supports exclude self-pairs. Only the pairing of values can change at fixed importance. This does not imply statistical independence, invariance to input changes or arbitrary weights for every token pair.
+```
+Since $\sum_i f_i=\sum_jg_j=0$ and $|f_i|\le p_i,|g_j|\le q_j$, every probability is nonnegative and both marginals and total mass are preserved. Disjoint supports exclude self-pairs. Only the pairing of values can change at fixed importance. This does not imply statistical independence, invariance to input changes or arbitrary weights for every token pair.
 
-\[
+```math
  \sum_{ij}(P_{ij}-p_iq_j)A_i\odot B_j
  =\lambda\left(\sum_i f_i A_i\right)\odot\left(\sum_j g_j B_j\right).
-\]
-We compute the right-hand side. Different features on the two sides reduce information loss when direction reverses. The outer readout coefficient is separate from the joint probability. Using an unconstrained learned coefficient for \(\lambda\) could produce negative probabilities.
+```
+We compute the right-hand side. Different features on the two sides reduce information loss when direction reverses. The outer readout coefficient is separate from the joint probability. Using an unconstrained learned coefficient for $\lambda$ could produce negative probabilities.
 
-### 3.2 The 25-layer C4 model
+#### The 25-layer C4 model
 
 Using one-based indexing, layers 4, 8, 12, 16, 20 and 24 use causal block attention of length 128. The other 19 layers use the four-tap filter above. We add the following term at layers 2, 6, 10, 14, 18 and 22.
 
-\[
+```math
  u_t=k_t-k_{t-2},\quad v'_t=v_{t-1}-v_{t-3},\qquad
  z_t=q_t\odot\sum_{j=0}^{3}w_j\odot k_{t-j}\odot v_{t-j}
        +\gamma\odot u_t\odot v'_t/4.
-\]
+```
 
-With uniform two-point distributions on both sides, the diagonal coupling minus the independent table is \(\frac14\left[\begin{smallmatrix}1&-1\\-1&1\end{smallmatrix}\right]\). The first 3 positions receive zero correction. The input \(k_t\) has already been observed at next-token prediction time. Correction positions and the four candidates are fixed. The model learns key and value projections, filters and channel-specific \(\gamma\). Its choice of token pairs is restricted to the candidates.
+With uniform two-point distributions on both sides, the diagonal coupling minus the independent table is $\frac14\left[\begin{smallmatrix}1&-1\\-1&1\end{smallmatrix}\right]$. The first 3 positions receive zero correction. The input $k_t$ has already been observed at next-token prediction time. Correction positions and the four candidates are fixed. The model learns key and value projections, filters and channel-specific $\gamma$. Its choice of token pairs is restricted to the candidates.
 
-To match operations, the main experiment computes \(\gamma[(u+v')^2-(u-v')^2]/16\). The quadratic variant changes only the subtraction to addition and shares the strong hybrid main path. The `none` variant removes the correction and its extra parameters before retraining. The `cut` variant removes the correction after training `pair`. Their effects measure different quantities.
+To match operations, the main experiment computes $\gamma[(u+v')^2-(u-v')^2]/16$. The quadratic variant changes only the subtraction to addition and shares the strong hybrid main path. The `none` variant removes the correction and its extra parameters before retraining. The `cut` variant removes the correction after training `pair`. Their effects measure different quantities.
 
-### 3.3 Global history extension
+#### Global history extension
 
-C4 has limited reach. Summing the maximum lag at each layer gives a loose upper bound of \(6(128-1)+19\cdot3=819\) positions. At layer 12, the memory extension partitions the positions of each completed 32-token block into four sets and updates the cumulative quantities below. Every element contributes.
+C4 has limited reach. Summing the maximum lag at each layer gives a loose upper bound of $6(128-1)+19\cdot3=819$ positions. At layer 12, the memory extension partitions the positions of each completed 32-token block into four sets and updates the cumulative quantities below. Every element contributes.
 
-\[
+```math
  S_{ar}=\sum_{i\in a}\alpha_{ir}V_i,\quad
  Z_{ar}=\sum_{i\in a}\alpha_{ir},\quad
  m_{at}=\sum_{r=1}^R\beta_{tr}S_{ar}/Z_{ar}.
-\]
+```
 
-To compute \(\alpha\), we scale and clip the grouped key sum and exponentiate it. For \(\beta\), we apply softmax to the grouped query sum. We use \(R=8\) and only values from blocks preceding the current block. Parallel training uses cumulative sums. We combine the mean of the four summaries with \(\tanh(q_t)(m_0-m_2)\odot(m_1-m_3)/4\) and add 0.25 times that result to the layer's local path. Each support has a probability distribution, so choosing uniformly between two sets per role gives the same four-cell proof. Channel gates differ, so channels need not share a joint table.
+To compute $\alpha$, we scale and clip the grouped key sum and exponentiate it. For $\beta$, we apply softmax to the grouped query sum. We use $R=8$ and only values from blocks preceding the current block. Parallel training uses cumulative sums. We combine the mean of the four summaries with $\tanh(q_t)(m_0-m_2)\odot(m_1-m_3)/4$ and add 0.25 times that result to the layer's local path. Each support has a probability distribution, so choosing uniformly between two sets per role gives the same four-cell proof. Channel gates differ, so channels need not share a joint table.
 
-The default temperature coefficient is 2 with clipping at ±12. The sharp path uses 6 and ±24. Retrieval success can vary with length. If a set contains \(n\) elements and the range of log weights is \(D\), any single token has weight at most \(1/[1+(n-1)e^{-D}]\). With a fixed finite range, the maximum weight on a position eventually shrinks. Computational complexity and retrieval quality require separate evaluation.
+The default temperature coefficient is 2 with clipping at ±12. The sharp path uses 6 and ±24. Retrieval success can vary with length. If a set contains $n$ elements and the range of log weights is $D$, any single token has weight at most $1/[1+(n-1)e^{-D}]$. With a fixed finite range, the maximum weight on a position eventually shrinks. Computational complexity and retrieval quality require separate evaluation.
 
-### 3.4 Final query at 7B
+#### Final query at 7B
 
-All variants share the existing V path at Qwen's final query. We form role distributions from the original QK scores and token frequencies estimated on training documents. The seven query heads in each GQA group receive complementary supports split by position bits 0, 1, 2, 3, 0, 1 and 2, respectively. Normalizing separately within each set removes v14's product of small partition masses. Standardizing the dot product of the key and a learned projection and applying tanh gives \(x\). The right-hand \(y\) uses the neighboring head's value. Baseline importance for each role stays fixed while \(f,g\) are learned.
+All variants share the existing V path at Qwen's final query. We form role distributions from the original QK scores and token frequencies estimated on training documents. The seven query heads in each GQA group receive complementary supports split by position bits 0, 1, 2, 3, 0, 1 and 2, respectively. Normalizing separately within each set removes v14's product of small partition masses. Standardizing the dot product of the key and a learned projection and applying tanh gives $x$. The right-hand $y$ uses the neighboring head's value. Baseline importance for each role stays fixed while $f,g$ are learned.
 
-\[
+```math
  U=\frac{\sum_i f_i\widehat V_i}{\sqrt{\|f\|_2^2+10^{-4}}},\qquad
  W=\frac{\sum_j g_j\operatorname{roll}_1(\widehat V_j)}{\sqrt{\|g\|_2^2+10^{-4}}}.
-\]
-Here \(\widehat V_i\) is the value divided by its RMS along the feature axis. Separate normalization keeps each role's square independent of the other role's scale. A cyclic shift makes the two value representations asymmetric. Each operation uses only the current input and training frequencies. The standard design outputs
+```
+Here $\widehat V_i$ is the value divided by its RMS along the feature axis. Separate normalization keeps each role's square independent of the other role's scale. A cyclic shift makes the two value representations asymmetric. Each operation uses only the current input and training frequencies. The standard design outputs
 
-\[
+```math
  z=e^c z_V+b+\frac{\langle\tanh r,U\odot W\rangle}{\sqrt{3584}}.
-\]
+```
 
-The score \(z_V\) is B minus A after the last attention output, the original `o_proj` and FFN, normalization and projection to the two output tokens. Adding the last term in FP32 avoids losing the residual to early BF16 rounding. The change applies to a two-choice readout. It does not establish a model advantage over the full generation vocabulary.
+The score $z_V$ is B minus A after the last attention output, the original `o_proj` and FFN, normalization and projection to the two output tokens. Adding the last term in FP32 avoids losing the residual to early BF16 rounding. The change applies to a two-choice readout. It does not establish a model advantage over the full generation vocabulary.
 
-The energy variant uses \((U^2+W^2)/2\), the linear variant uses \((U+W)/\sqrt2\) and the channel control rotates by 53 positions instead of 1. The free quadratic allows \([a(U+W)^2+b(U-W)^2]/4\). With \(a=-b\) it gives the product, and with \(a=b\) it gives the energy. The hypothesis against the free quadratic concerns optimization and sample efficiency at equal budget. The function class is no broader.
+The energy variant uses $(U^2+W^2)/2$, the linear variant uses $(U+W)/\sqrt2$ and the channel control rotates by 53 positions instead of 1. The free quadratic allows $[a(U+W)^2+b(U-W)^2]/4$. With $a=-b$ it gives the product, and with $a=b$ it gives the energy. The hypothesis against the free quadratic concerns optimization and sample efficiency at equal budget. The function class is no broader.
 
-For the two item losses \(\ell_1,\ell_2\), training uses
-\[
+For the two item losses $\ell_1,\ell_2$, training uses
+```math
  J=\tfrac12(\ell_1+\ell_2)/2+
  \tfrac14\{\log(\exp(2\ell_1)+\exp(2\ell_2))-\log 2\}
-\]
-The derivative weight is \(1/4+\mathrm{softmax}(2\ell)_i/2\), giving higher weight to larger losses. We impose no forced reversal on the 150 training pairs with the same answer. A separate experiment uses CE alone. Pair IDs determine training minibatches and are absent at inference.
+```
+The derivative weight is $1/4+\mathrm{softmax}(2\ell)_i/2$, giving higher weight to larger losses. We impose no forced reversal on the 150 training pairs with the same answer. A separate experiment uses CE alone. Pair IDs determine training minibatches and are absent at inference.
 
-## 4. Cost and scope of the research contribution
+### Computational cost and related work
 
-Let \(T\) denote sequence length, \(d\) width, \(B\) block width, \(R\) rank and \(L\) depth. The four-cell operation costs \(O(Td)\) per selected layer. Including tokenwise matrix products and FFNs gives \(O(LTd^2+LTBd)\) for C4, with an additional \(O(TRd)\) for the global extension. Cost is linear in length for fixed \(B,R,d,L\). The streaming global statistics take \(O(Rd)\) space. Parallel training stores cumulative arrays of size \(O(TRd)\). The implementation processes all positions in parallel and does not ship a constant-memory decoder. Qwen's added work costs \(O(Td)\) for the final query. Full Qwen prefill still uses global attention.
+Let $T$ denote sequence length, $d$ width, $B$ block width, $R$ rank and $L$ depth. The four-cell operation costs $O(Td)$ per selected layer. Including tokenwise matrix products and FFNs gives $O(LTd^2+LTBd)$ for C4, with an additional $O(TRd)$ for the global extension. Cost is linear in length for fixed $B,R,d,L$. The streaming global statistics take $O(Rd)$ space. Parallel training stores cumulative arrays of size $O(TRd)$. The implementation processes all positions in parallel and does not ship a constant-memory decoder. Qwen's added work costs $O(Td)$ for the final query. Full Qwen prefill still uses global attention.
 
 | Related work | Shared mathematics | Question tested here |
 |---|---|---|
@@ -533,4 +516,4 @@ Let \(T\) denote sequence length, \(d\) width, \(B\) block width, \(R\) rank and
 | [LFM2 technical report](https://arxiv.org/abs/2511.23404) | Short gated convolutions mixed with attention | Isolating the incremental gain from correction on a shared learner |
 | [Guo et al., neural network calibration](https://arxiv.org/abs/1706.04599) | Distinguishing accuracy from calibration | Upper bound on fixes attainable by scaling alone at fixed logits |
 
-We claim no priority for fixed marginals, products, decompositions into squares, compressed memory or short convolutions individually. The candidate contribution is to implement a change in dependence at fixed importance across several computation paths and test sign, magnitude, calibration and decision flips in a common controlled design. The counterexample showing that a control can express the same function is part of this conclusion.
+The experiment varies the dependence between two roles while keeping their marginal weights fixed. Sign reversal, removal and retraining isolate different effects on calibration and decisions. A free quadratic control can represent the same product, so the comparison also depends on the parameterization and the training procedure.

@@ -2,22 +2,25 @@
 
 [Research report](Research.md) · [Study guide](../GUIDE.md)
 
-Keep `pcar_common` in the parent directory. Run the following commands from this study directory.
+The decoder combines the two preceding value vectors before local attention. The archived runs call this variant `p112b_skey` (PCAR v10 V). The [decoder](pcar.py) calls `fixed_values` directly.
 
-This study retains the fixed value correction from PCAR v10 V. The original experiment ID is `p112b_skey`, equivalent to `variant='values'` in the reference implementation. Each token uses the two preceding raw value vectors.
-
-```text
-w[t] = v[t-1] + v[t-1] ⊙ v[t-2]
+```math
+w_t = v_{t-1} + v_{t-1} \odot v_{t-2}.
 ```
 
-Values before the start of a document are zero. History carries across block boundaries. Only causal attention within a 32-token block uses w. The remote path reads the last two raw K,V pairs from the preceding block. The middle layer reads those pairs from all earlier blocks. At zero-based position j within a block, the remote weight is 1/(2+j). The first block uses only the local path. The middle layer makes the full model superlinear in context length.
+Values before the start of a document are zero. History carries across block boundaries. Only causal attention within a 32-token block uses $w_t$. The remote path reads the last two unmodified key and value pairs from the preceding block. The middle layer reads those pairs from all earlier blocks. At zero-based position j within a block, the remote weight is 1/(2+j). The first block uses only the local path. The middle layer makes the full model superlinear in context length.
 
-## Run the model
+## Setup and training
 
-Use Python 3.10 or later. The tests need no external data.
+Run the offline tests in this directory with Python 3.10 or later. The shared `pcar_common` package must be one directory above it.
 
 ```sh
 python -m pip install -r requirements.txt
+```
+
+Training requires the [source texts](#verify-source-texts) listed below. Each command writes a checkpoint for one seed.
+
+```sh
 python -B test.py
 python -B train.py --suite short --seed 10529 --steps 768 --out short.pt
 python -B train.py --suite long --seed 10601 --steps 1536 --out long.pt
@@ -37,11 +40,11 @@ A reissue of Project Gutenberg book 1342 added an HTML ISBN line to the header a
 
 Training uses the bytes from the line after the start marker to just before the end marker. The first command verifies all nine inputs and the sampled training windows for each seed. The next two commands retrain with CUDA Graphs to the original fixed update counts and to the counts reached under the historical time limits. They compare each evaluation window. They do not measure timed throughput. The test environment was Windows, RTX 4090 Laptop and PyTorch 2.7.1+cu126. The absolute NLL tolerance per window is 0.000001 because the original logs used six decimal places.
 
-~~~sh
+```sh
 python -B inputs.py
 python -B replay.py ../replay_a.jsonl
 python -B score.py ../replay_a.jsonl
-~~~
+```
 
 | Purpose | Book IDs |
 | --- | --- |
@@ -73,9 +76,9 @@ Supply one unpadded document per row and start a fresh `Decoder` for each docume
 | short | 1.880220 | N/A | 2.8 s | 1.803799 |
 | long | 2.011921 | 1.886849 | 4.4 s | 1.883684 |
 
-The two studies use different evaluation books. The timed measurements came from earlier CUDA Graph runs on an RTX 4090 Laptop GPU with PyTorch 2.7.1+cu126. This release provides fixed-step training only. CPU runs use FP32 and CUDA runs use BF16 mixed precision. These results alone cannot establish general semantic reasoning ability or superiority over other models.
+The timed measurements came from earlier CUDA Graph runs on an RTX 4090 Laptop GPU with PyTorch 2.7.1+cu126. This release provides fixed-step training only. CPU runs use FP32 and CUDA runs use BF16 mixed precision. The two rows report next-byte prediction on different sets of books.
 
-During consolidation we compared CPU outputs against the original at lengths 1, 31, 32, 33, 64, 65, 101 and 256 with seed 10529. We also compared gradients of shared parameters at length 101. Both maximum absolute errors were zero. The bundled tests cover value transformations, history, causality, incremental inference, two training steps on synthetic inputs and aggregation of the archived results.
+We compared the shared implementation with the original decoder on CPU at lengths 1, 31, 32, 33, 64, 65, 101 and 256 with seed 10529. We also compared gradients of shared parameters at length 101. Both maximum absolute errors were zero. The bundled tests cover value transformations, history, causality, incremental inference, two training steps on synthetic inputs and aggregation of the archived results.
 
 ## Reproduction results
 
@@ -83,10 +86,10 @@ On December 24, 2026, we verified the nine source texts and checked all 86,400 s
 
 | Stage | Original mean NLL | Replay mean NLL | Evaluations |
 |---|---:|---:|---:|
-| short · 768 | 1.880220358 | 1.880220348 | 288 |
+| Short, 768 updates | 1.880220358 | 1.880220348 | 288 |
 | Short, historical stopping counts | 1.803799035 | 1.803799054 | 288 |
-| long · 768 | 2.011920566 | 2.011920581 | 288 |
-| long · 1536 | 1.886848545 | 1.886848538 | 288 |
+| Long, 768 updates | 2.011920566 | 2.011920581 | 288 |
+| Long, 1,536 updates | 1.886848545 | 1.886848538 | 288 |
 | Long, historical stopping counts | 1.883683580 | 1.883683565 | 288 |
 
 Historical stopping counts ranged from 1,024 to 1,080 updates for short runs and from 1,596 to 1,752 for long runs, depending on the seed. The replay does not establish that a new run will reach those counts in the same time.

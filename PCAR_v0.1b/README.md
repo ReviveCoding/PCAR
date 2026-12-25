@@ -2,7 +2,7 @@
 
 [Research report](Research.md) · [Study guide](../GUIDE.md)
 
-This release preserves the v15 operators, controls and training settings. Experiment IDs and model arguments use their original names. Numbered files implement shared operations, controls or evaluation deduplication. Keep `pcar_common` in the parent directory. Cross-version checks also require the corresponding sibling model.
+The [C4 byte model](gpu/select15.py) multiplies a difference between two keys by a difference between two values. A separate [Qwen readout](pcar.py) tests the interaction at the final query. The logs identify both experiments as v15. Run the commands here with `pcar_common` and `PCAR_v0.1c` in the parent directory.
 
 ## Local checks
 
@@ -20,9 +20,9 @@ model = ByteLM(width=640, depth=25, mode="c4/pair")
 reader = QwenMargin()
 ```
 
-`ByteLM` starts with random weights. `QwenMargin` reads A/B scores from the final layer of frozen Qwen2.5-7B-Instruct. Supply the last query and keys after rotary encoding, values before replication, the last token index and right-padded token IDs. Pass the output vector through the original output projection and remaining block operations. Apply `score` once to the final B minus A logit difference.
+`ByteLM` starts with random weights. `QwenMargin` computes the attention output and the correction to the A/B margin for the final layer of frozen Qwen2.5-7B-Instruct. Supply the last query and keys after rotary encoding, values before replication, the last token index and right-padded token IDs. Pass the output vector through the original output projection and remaining block operations. Apply `score` once to the final B minus A logit difference.
 
-## Preflight checks
+## Input and readout checks
 
 ```bash
 python -B verify.py
@@ -55,24 +55,24 @@ python -B score.py run_fused/PCAR_v0.1b/fuse15.jsonl
 python -B score.py run_qwen/PCAR_v0.1b/clock15.jsonl
 ```
 
-After each run the scorer checks seeds, arms and budgets. It verifies sample starts and training volume for the language model, and task pair composition and development-selected learning rates for Qwen. It compares 22 standard, 21 fused and 100 Qwen rows. Maximum absolute differences use the original units. Zero means the column matches. Time is in seconds and accuracy differences are in percentage points. `exact_readouts` counts how many of five stored readouts match every learned coefficient at seed 15173. Successful execution alone does not imply numerical agreement. Device load can change update counts under time limits.
+After each run the scorer checks seeds, arms and budgets. It verifies sample starts and training volume for the language model, and task pair composition and development-selected learning rates for Qwen. It compares 22 standard, 21 fused and 100 Qwen rows. Maximum absolute differences use the original units. Zero means the column matches. Time is in seconds and accuracy differences are in percentage points. `exact_readouts` counts how many of five stored readouts match every learned coefficient at seed 15173. Check the reported differences even when the command exits successfully. Under a time limit, GPU load can change the update count.
 
 The release retains tables and selected trained readouts in place of individual historical run logs. The original aggregation procedures for the four `raw_adjusted` rows and 13 `old_tasks` rows are unavailable. These values are historical records. Full verification of the six-seed statistics after correction requires retraining when the raw outputs are unavailable.
 
 ## Evidence coverage
 
-`results.csv` extracts standard and fused GPU training (main15, fuse15), new A/B evaluation (new), context pairs (context_pairs) and auxiliary reevaluation (old_tasks) from the original `Comparisons.csv`. Compare v15 with cut under the same conditions to isolate the correction. On the new evaluation after 78 updates, accuracy was 90.11% with correction and 90.18% with it disabled. This does not establish better general reasoning.
+`results.csv` extracts standard and fused GPU training (main15, fuse15), new A/B evaluation (new), context pairs (context_pairs) and auxiliary reevaluation (old_tasks) from the original `Comparisons.csv`. The `cut` rows disable the correction at fixed weights. After 78 updates, accuracy on the four new tasks was 90.11% with the correction and 90.18% without it.
 
 `large/trained.jsonl` and `large/bound.jsonl` preserve parameters after 78 updates for seeds 15173 and 15413, respectively. Only results and readouts remain for auxiliary reevaluation. See `provenance.json` for SHA-256 values of the source material and experiment inputs and for the model revision. Timings depend on hardware and runtime conditions.
 
 ## Retrain the C4 model
 
-The next command selects only c4/pair from the fixed plan, retaining all six original seeds and evaluation windows. Omit `--primary-only` to include the controls. Compare fixed-step and time-limited results separately. Other GPU work can affect the number of updates within the time limit.
+The `--primary-only` flag selects `c4/pair` with all six seeds and the original evaluation windows. Omit `--primary-only` to include the controls. Compare fixed-step and time-limited results separately. Other GPU work can affect the number of updates within the time limit.
 
-~~~sh
+```sh
 python -B replay.py lm ../run_b_primary --primary-only
 python -B score.py ../run_b_primary/PCAR_v0.1b/main15.jsonl
-~~~
+```
 
 ## Reproduction results
 
@@ -84,7 +84,7 @@ Reaggregating the original frozen 7B logits for 1,152 questions in both orders g
 
 ### Retraining the 25-layer model
 
-We trained c4/pair from scratch with six seeds on an RTX 4090 Laptop using PyTorch 2.7.1+cu126. Each seed covered six windows from each of eight books. Each comparison averages 288 windows.
+We trained `c4/pair` from scratch with six seeds on an RTX 4090 Laptop using PyTorch 2.7.1+cu126. Each seed covered six windows from each of eight books. Each comparison averages 288 windows.
 
 | Condition | Original mean NLL | Retrained mean NLL | Absolute difference |
 |---|---:|---:|---:|
