@@ -1,4 +1,4 @@
-"""Temporal key-value relations over v9 exact near/global scheduling. See README_KO."""
+"""Temporal key-value relations over v9 exact near/global scheduling. See the study README."""
 import torch as t
 import torch.nn.functional as F
 from pcar_common.backbone import (

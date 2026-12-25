@@ -2,7 +2,7 @@
 
 Path-Conditioned Attention Reconciliation (PCAR) studies whether interactions between tokens improve a language model’s predictions. The PyTorch implementations let you switch off an interaction in a trained model, train a control without it, and compare the two under a fixed number of updates or a fixed time limit.
 
-[Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#what-changes-when-training-time-is-fixed) · [Release v0.1.0](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.0) · [한국어 가이드](README_KO.md)
+[Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#what-changes-when-training-time-is-fixed) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1) · [Study guide](GUIDE.md)
 
 ## What changes when training time is fixed?
 
@@ -67,13 +67,13 @@ The example uses random weights. A nonzero difference shows that the term change
 
 | Study | Research question | Code and evidence |
 | --- | --- | --- |
-| [v0.1a](PCAR_v0.1a/README.md) | What can a fixed product of the previous two values add to a decoder with block memory? | [Decoder](PCAR_v0.1a/pcar.py) · [Results](PCAR_v0.1a/Research_KO.md) |
-| [v0.1b](PCAR_v0.1b/README_KO.md) | Does a key–value interaction beat a sum-of-squares control or a model trained without correction? | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Results](PCAR_v0.1b/results.csv) |
-| [v0.1c](PCAR_v0.1c/README_KO.md) | Does a query-gated, centered interaction help under different training budgets? How well does a learned decay retain the latest value? | [Residual modules](PCAR_v0.1c/pcar.py) · [Retrieval scores](PCAR_v0.1c/recency/confirm_summary.csv) |
+| [v0.1a](PCAR_v0.1a/README.md) | What can a fixed product of the previous two values add to a decoder with block memory? | [Decoder](PCAR_v0.1a/pcar.py) · [Results](PCAR_v0.1a/Research.md) |
+| [v0.1b](PCAR_v0.1b/README.md) | Does a key–value interaction beat a sum-of-squares control or a model trained without correction? | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Results](PCAR_v0.1b/results.csv) |
+| [v0.1c](PCAR_v0.1c/README.md) | Does a query-gated, centered interaction help under different training budgets? How well does a learned decay retain the latest value? | [Residual modules](PCAR_v0.1c/pcar.py) · [Retrieval scores](PCAR_v0.1c/recency/confirm_summary.csv) |
 
 The three studies share a [PyTorch backbone](pcar_common/backbone.py). The letters identify model variants bundled in a single release.
 
-The [frozen byte model](PCAR_v0.1c/gpu/freeze16_scores.csv) gave lower loss with the sum-of-squares control than with the centered interaction. The [Qwen2.5-7B-Instruct experiments](PCAR_v0.1c/Research_KO.md) evaluated binary readouts with frozen model weights. They do not establish a general improvement in semantic reasoning.
+The [frozen byte model](PCAR_v0.1c/gpu/freeze16_scores.csv) gave lower loss with the sum-of-squares control than with the centered interaction. The [Qwen2.5-7B-Instruct experiments](PCAR_v0.1c/Research.md) evaluated binary readouts with frozen model weights. They do not establish a general improvement in semantic reasoning.
 
 ## Reproduce and benchmark
 
@@ -83,6 +83,6 @@ The [frozen byte model](PCAR_v0.1c/gpu/freeze16_scores.csv) gave lower loss with
 | `python -B benchmark.py --paths --device cpu --samples 6` | Compare CPU inference paths on identical inputs. |
 | `python -B benchmark.py --paths --device cuda --samples 10` | Measure GPU latency, peak temporary allocations and numerical differences. Fused paths require a compatible GPU, CUDA 12 and NVRTC. |
 
-Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](README_KO.md) distinguish weight storage, temporary CUDA allocations and process memory.
+Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](GUIDE.md) distinguish weight storage, temporary CUDA allocations and process memory.
 
-The [verified ZIP](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.0/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this guide, its figure and Git configuration. Raw corpora, local caches and third-party model weights are external. The study links above describe the inputs for each replay.
+The [verified ZIP](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.1/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this guide, its figure and Git configuration. Raw corpora, local caches and third-party model weights are external. The study links above describe the inputs for each replay.
