@@ -36,7 +36,7 @@ $$
 L'-L=\mathrm{KL}(p\Vert p')-(d_y-E_p d).
 $$
 
-Improvement requires the centered logit gain for the correct label to exceed the cost of changing the distribution. For an optimal classifier, adding joint features $C$ to a mean representation $S$ reduces ideal loss by $H(Y\mid S)-H(Y\mid S,C)=I(Y;C\mid S)$. For an actual classifier, expected log loss equals conditional entropy plus the mean KL error relative to the true conditional distribution. Subtract the new model's additional KL error from the ideal gain. Two large Transformers with the same input information have no guaranteed positive gain. The experiments below compare the models at matched budgets.
+Improvement requires the centered logit gain for the correct label to exceed the cost of changing the distribution. For an optimal classifier, adding joint features $C$ to a mean representation $S$ reduces ideal loss by $H(Y\mid S)-H(Y\mid S,C)=I(Y;C\mid S)$. For an actual classifier, expected log loss equals conditional entropy plus the mean KL error relative to the true conditional distribution. Subtract the new model's additional KL error from the ideal gain. For models with identical inputs, a reduction in log loss therefore depends on the errors of the fitted predictors.
 
 ## Relation to prior work
 

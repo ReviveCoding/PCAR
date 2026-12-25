@@ -38,7 +38,7 @@ A reissue of Project Gutenberg book 1342 added an HTML ISBN line to the header a
 | Book 1342, original experiment | 3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75 |
 | Training body shared by both copies, 752,487 bytes | 43d21a8bff4828ff7bf966f928187b6885a0ed50abd16433bc41d7d73740021c |
 
-Training uses the bytes from the line after the start marker to just before the end marker. The first command verifies all nine inputs and the sampled training windows for each seed. The next two commands retrain with CUDA Graphs to the original fixed update counts and to the counts reached under the historical time limits. They compare each evaluation window. They do not measure timed throughput. The test environment was Windows, RTX 4090 Laptop and PyTorch 2.7.1+cu126. The absolute NLL tolerance per window is 0.000001 because the original logs used six decimal places.
+Training uses the bytes from the line after the start marker to just before the end marker. `inputs.py` verifies all nine texts and each seed’s sampled training windows. `replay.py` uses CUDA Graphs to retrain up to the recorded update counts for both budgets. `score.py` compares the evaluation windows at those checkpoints. Replaying a stopping count leaves throughput unmeasured. The test environment was Windows, RTX 4090 Laptop and PyTorch 2.7.1+cu126. The absolute NLL tolerance per window is 0.000001 because the original logs used six decimal places.
 
 ```sh
 python -B inputs.py

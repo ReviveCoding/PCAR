@@ -1,4 +1,4 @@
-"""Validate the staged PCAR v0.1c inputs against the archived runs, without a GPU."""
+"""Check book digests, sampling offsets and ordered Qwen pairs on CPU."""
 import argparse
 import json
 import os

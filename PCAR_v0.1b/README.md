@@ -30,9 +30,9 @@ python -B verify.py --inputs ../inputs --model /path/to/Qwen2.5-7B-Instruct
 python -B verify.py --sibling ../PCAR_v0.1c
 ```
 
-The first command checks SHA-256 digests for seven files, 160 result rows and the structure and finite values of six readouts. The second checks 11 raw books, 2,596,726 training bytes, token rows, splits and training frequencies for 152,064 tokens. With a model path, it verifies hashes for the configuration, tokenizer and index, then checks the tensor names and byte counts of the weight shards. It does not verify every weight byte.
+`verify.py` checks seven file digests, 160 result rows and six readouts. It checks each readout’s shape and rejects nonfinite values. With `--inputs` it also checks 11 raw books, 2,596,726 training bytes, token rows, splits and training frequencies for 152,064 tokens. With a model path, it verifies hashes for the configuration, tokenizer and index, then checks the tensor names and byte counts of the weight shards. It does not verify every weight byte.
 
-The optional third command compares frozen Qwen predictions for 1,152 pairs across two logs covering the four tasks shared with v0.1c. It compares NLL, accuracy and accuracy in both orders with the v0.1b tables. This operation aggregates saved logits. Fresh inference and six-seed correction training require separate runs.
+The `--sibling` check compares frozen Qwen predictions for 1,152 pairs across two logs covering the four tasks shared with v0.1c. It compares NLL, accuracy and accuracy in both orders with the v0.1b tables. This operation aggregates saved logits. Fresh inference and six-seed correction training require separate runs.
 
 ## Replay
 
@@ -45,7 +45,7 @@ python -B replay.py extract run_features --model /path/to/Qwen2.5-7B-Instruct
 python -B replay.py qwen run_qwen --model /path/to/Qwen2.5-7B-Instruct
 ```
 
-Shared inputs default to `../inputs`. Override with `PCAR_INPUTS` or `--inputs`. Name books `book<ID>.bin` and use `tokens12.tmp` and `pairs15.tmp` for tokens. Missing inputs are rebuilt from public sources, subject to access and edition changes. Under the output directory, `extract` places the original training inputs in `inputs` and the new evaluation file `features12.safetensors` in `PCAR_v0.1b`. The `qwen` command includes extraction and the main 7B experiment.
+Shared inputs default to `../inputs`. Override with `PCAR_INPUTS` or `--inputs`. Name books `book<ID>.bin` and use `tokens12.tmp` and `pairs15.tmp` for tokens. The [A/B encoder](../pcar_common/corpus.py) stores the fixed system turn and reply prefix as token IDs for Qwen2.5-7B-Instruct revision `a09a35458c702b33eeacc393d103063234e8bc28`. The tokenizer hash is in [provenance.json](provenance.json). Missing inputs are rebuilt from public sources, subject to access and edition changes. Under the output directory, `extract` places the original training inputs in `inputs` and the new evaluation file `features12.safetensors` in `PCAR_v0.1b`. The `qwen` command includes extraction and the main 7B experiment.
 
 ## Compare a new run with archived scores
 

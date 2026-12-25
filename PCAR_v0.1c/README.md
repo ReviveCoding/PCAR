@@ -57,7 +57,7 @@ python -B ../PCAR_v0.1b/replay.py extract ../run_b --model "$QWEN"
 python -B replay.py qwen ../run_c --model "$QWEN" --b-run ../run_b
 ```
 
-Replace `"$QWEN"` above with the local Qwen2.5-7B-Instruct snapshot path. For a PowerShell environment variable, use `"$env:QWEN"`. Override the default `../inputs` directory with `PCAR_INPUTS` or `--inputs`. Save books as `book<ID>.bin`. Token files are `tokens12.tmp`, `pairs15.tmp` and `tasks16.tmp`. Rebuilding missing files from public sources depends on access and edition changes. If v0.1b `extract` or `qwen` has finished, pass its output directory directly to `--b-run`. Use `pairs15.tmp` and `features12.safetensors` under its `PCAR_v0.1b` subdirectory. The identically named feature file in the shared inputs covers only one order.
+Replace `"$QWEN"` above with the local Qwen2.5-7B-Instruct snapshot path. For a PowerShell environment variable, use `"$env:QWEN"`. Override the default `../inputs` directory with `PCAR_INPUTS` or `--inputs`. Save books as `book<ID>.bin`. Token files are `tokens12.tmp`, `pairs15.tmp` and `tasks16.tmp`. Both studies use the [same Qwen token framing](../pcar_common/corpus.py). Rebuilding missing files from public sources depends on access and edition changes. If v0.1b `extract` or `qwen` has finished, pass its output directory directly to `--b-run`. Use `pairs15.tmp` and `features12.safetensors` under its `PCAR_v0.1b` subdirectory. The identically named feature file in the shared inputs covers only one order.
 
 Copy `semantic` to a separate working directory for the FLAN multiple-choice and generation experiments on Linux CPU. The original environment used PyTorch 2.8.0, transformers 4.51.3, NumPy, SciPy, pandas, pyarrow, tokenizers, sentencepiece and safetensors. Download the model and evaluation data before running.
 
@@ -79,7 +79,7 @@ Six GPU logs are unchanged from `PCAR_v16_Code_Evidence.zip`. File names retain 
 
 ## Comparing a replay with the original run
 
-Use the first command below to compare new GPU training with the historical logs. The second checks a 7B sample with v0.1b and v0.1c installed together. It reruns all 28 layers in the same length-sorted batches and checks the frozen B minus A margins. It checks finite outputs for six saved v0.1b readouts and compares six v0.1c correction features with their training implementations, without retraining the 7B correction. After the separate FLAN run, execute the third command from this release directory to compare its tables with the originals.
+`score_lm.py` compares a new GPU run with the recorded losses. `check_qwen.py` uses both v0.1b and v0.1c to check a 7B sample. It reruns all 28 layers in the same length-sorted batches and checks the frozen B minus A margins. It checks finite outputs for six saved v0.1b readouts and compares six v0.1c correction features with their training implementations, without retraining the 7B correction. After a FLAN run, `semantic/compare.py` compares its tables with the original results.
 
 ```sh
 python -B score_lm.py ../run_lm/lm16.jsonl
@@ -128,7 +128,7 @@ Under the 4.8-second limit, six of 40 runs matched their original update counts.
 
 We ran attention 12 times with identical BF16 inputs and backward signals. At length 512, the query gradient in standard mode differed once from the first observation, by at most 7.6294 × 10⁻⁶. Outputs and key and value gradients matched. Neither 128-position blocks nor deterministic mode showed this difference. The evidence supports nondeterministic backward computation as a possible cause. The full historical gradients are unavailable, so other causes remain possible.
 
-With deterministic mode, two 160-update runs at seed 16301 agreed exactly on all 30 values. Standard NLL was 2.230909. The maximum absolute difference from the historical standard mode was 0.00165176392. Use the third command below for higher repeatability in a fixed environment. The default retains the original execution mode.
+With deterministic mode, two 160-update runs at seed 16301 agreed exactly on all 30 values. Standard NLL was 2.230909. The maximum absolute difference from the historical standard mode was 0.00165176392. Pass `--deterministic` to repeat this comparison in a fixed environment. The default matches the original run settings.
 
 ```sh
 python -B gpu/check_repeat.py

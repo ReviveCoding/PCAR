@@ -1,4 +1,4 @@
-"""The v0.1c study restricts its byte model to two C4 preparations."""
+"""C4 backbone with an optional pair correction."""
 from pcar_common.backbone import HybridBlock as Block, HybridBackbone as LM
 
 

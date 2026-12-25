@@ -1,4 +1,4 @@
-"""Shared CUDA controls. The caller supplies the original per-study limits."""
+"""CUDA resource limits, timing and checkpoint storage."""
 import subprocess
 import time
 
@@ -38,10 +38,9 @@ def capture_backward(backward, tolerance=.01):
 
 
 class ReplayWindows:
-    """A strided corpus view and one start per window, never a dense index grid.
+    """Index a strided corpus view by window start.
 
-    Reading a batch still runs inside the original timed update, preserving
-    accounting for data gathering. Index tensors stay on the corpus device.
+    Indexing runs inside the timed update on the same device as the corpus.
     """
     def __init__(self, data, offsets, width=513):
         self.view = data.unfold(0, width, 1)
@@ -53,7 +52,7 @@ class ReplayWindows:
 
 @torch.no_grad()
 def snapshot(tensors, previous=None):
-    """Refresh an independent timing checkpoint, never alias the fixed checkpoint."""
+    """Copy parameters into a separate buffer for the timed checkpoint."""
     if previous is None:
         return [value.detach().clone() for value in tensors]
     if len(previous) != len(tensors):

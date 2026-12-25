@@ -50,7 +50,7 @@ extern "C" __global__ void forward15(const bf* X,const float* W,const float* G,b
     O[i]=cast(z);
 }
 // Gradients use the real polynomial with BF16-rounded forward intermediates.
-// Accumulate delayed taps and partial gradients in float32. Validate vs torch.
+// Delayed taps and partial gradients accumulate in float32.
 extern "C" __global__ void backward15(const bf* X,const float* W,const float* G,const bf* Z,bf* DX,float* TEMP,int D,int T,int N,int kind){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=N)return;
@@ -93,7 +93,7 @@ extern "C" __global__ void backward15(const bf* X,const float* W,const float* G,
     }
 }
 
-// One B*T*D plane at a time. Preserve the old reduction order in PyTorch.
+// PyTorch reduces one B*T*D plane at a time in tap order.
 // The gain plane is already produced by backward15 for nonzero kinds.
 extern "C" __global__ void tap15(const bf* X,const bf* Z,float* TEMP,int D,int T,int N,int j){
     int i=blockIdx.x*blockDim.x+threadIdx.x;

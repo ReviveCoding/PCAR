@@ -23,7 +23,9 @@ python -B check_release.py --recency
 python -B benchmark.py --device cuda
 ```
 
-The first command checks file integrity, the integrated API, original unit tests and recomputed aggregates. The second also checks source texts, tokens and sampled positions. Add `--model` followed by a local Qwen directory to check its assets. The third command repeats 60 CPU memory training runs. Outputs go to temporary directories. The final command measures default GPU inference. Supply a trusted earlier package root or parent of the three original study directories after `--reference` to alternate both implementations. The benchmark executes Python code from that path.
+The default check covers the file hashes, model APIs, unit tests and scores recomputed from saved runs. Use `--inputs` to verify source texts, tokens and window offsets. Add `--model` with a local Qwen directory to check model metadata and shard headers. The `--recency` option runs 60 CPU training jobs in a temporary directory.
+
+The CUDA benchmark measures inference. To alternate between two implementations, pass `--reference` with the path to an earlier package or the parent of the three standalone study directories. The benchmark imports Python modules from that path.
 
 All three implementations can share a Python process.
 
@@ -264,7 +266,7 @@ Including padding, the three shared Qwen input sets contained 8,739, 5,841 and 7
 - GPU retraining from source texts matched the previous package at recorded precision. Study a matched 96 values for seed 10529 at 768 and 1,024 updates. Study b matched 96 for seed 15121 at 160 and 384 updates. Study c matched 30 for seed 16301 at 160 updates across standard, short, long, offset and correction-off conditions. The 1,024 count in a came from an earlier timed run. Its maximum absolute difference from the first historical record was below 5 × 10⁻⁷. These results establish neither all-seed timed reproduction nor faster training. In this timed run, b completed 240 updates and c completed 96.
 - Qwen2.5-7B-Instruct ran 28 layers for 312 inputs with PyTorch 2.7.1+cu126. All 232 archived frozen margins matched. The other 80 inputs served training and development. Six feature types matched across implementations with zero error. All six b readouts returned finite values. Separate CPU checks matched 1,172 outputs and 1,978 gradients across 920 cases.
 - Sixty CPU memory training runs reproduced 192 rows in five tables byte for byte. The maximum absolute difference between the online calculation and an independent expression across 231 positions was below 1.12 × 10⁻¹⁵. For multiple choice, 108 configurations using 624 synthetic examples in two orders at width 768 matched on corrections and validation metrics. This check did not repeat full inference with FLAN weights.
-- [Raw timings](evidence/measurements.json) are grouped under `efficiency`. The [source hashes](PCAR_v0.1c/gpu/lineage.json) identify the versions used in the individual studies and the shared implementation.
+- [Raw timings](evidence/measurements.json) are grouped under `efficiency`. The [source hashes](PCAR_v0.1c/gpu/lineage.json) link the original experiments and each revision of the shared implementation to the corresponding files.
 
 ## Computational cost
 

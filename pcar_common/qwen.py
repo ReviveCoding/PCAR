@@ -1,8 +1,7 @@
-"""Shared last-query attention, relation features and A/B readout operations.
+"""Final-query attention and binary readouts for frozen Qwen.
 
-The archived Qwen projection has four groups, seven heads per group and width
-128. The skew feature operator also supports user-supplied group/head sizes.
-All operations preserve the order of the archived FP32/BF16 calculations.
+The archived runs used four KV groups, seven query heads per group and
+128 channels per head. The skew features also accept other head layouts.
 """
 import math
 

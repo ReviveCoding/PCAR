@@ -1,4 +1,5 @@
 """Fixed-step PCAR v0.1a byte LM training and evaluation on verified raw book files."""
+
 import argparse
 import json
 import os
@@ -15,6 +16,7 @@ from pcar_common.runtime import ReplayWindows
 
 HERE = Path(__file__).resolve().parent
 
+
 def book(root, number, device):
     raw, _ = validated(root, number)
     return body_tensor(raw, device)
@@ -27,14 +29,15 @@ def training_windows(data, cfg, trial, steps):
     starts = offsets(len(data), cfg, trial)
     windows = ReplayWindows(data, starts[:steps], cfg['seq'] + 1)
     for i in range(0, steps, 64):
-        yield from windows[i:i+64].unbind()
+        yield from windows[i : i + 64].unbind()
 
 
 def fit(model, data, cfg, trial, steps):
     device = data.device
     cuda = device.type == 'cuda'
-    opt = torch.optim.AdamW(model.parameters(), lr=cfg['lr'], betas=(.9, .95),
-                            weight_decay=.01, fused=cuda)
+    opt = torch.optim.AdamW(
+        model.parameters(), lr=cfg['lr'], betas=(0.9, 0.95), weight_decay=0.01, fused=cuda
+    )
     model.train()
     for i, x in enumerate(training_windows(data, cfg, trial, steps)):
         opt.zero_grad(set_to_none=True)
@@ -42,8 +45,8 @@ def fit(model, data, cfg, trial, steps):
             pred = model(x[:, :-1])
             loss = F.cross_entropy(pred.flatten(0, 1), x[:, 1:].reshape(-1))
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 2., error_if_nonfinite=True)
-        opt.param_groups[0]['lr'] = cfg['lr'] * min(1., (i + 1) / 64.)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 2.0, error_if_nonfinite=True)
+        opt.param_groups[0]['lr'] = cfg['lr'] * min(1.0, (i + 1) / 64.0)
         opt.step()
     return loss.item()
 
@@ -56,7 +59,9 @@ def evaluate(model, data, cfg, *, windows=False):
     ids = start[:, None] + torch.arange(cfg['seq'] + 1, device=d)
     losses = []
     for part in data[ids].split(8):
-        with torch.autocast('cuda', dtype=torch.bfloat16, enabled=d.type == 'cuda', cache_enabled=False):
+        with torch.autocast(
+            'cuda', dtype=torch.bfloat16, enabled=d.type == 'cuda', cache_enabled=False
+        ):
             pred = model(part[:, :-1])
             ce = F.cross_entropy(pred.flatten(0, 1), part[:, 1:].reshape(-1), reduction='none')
             losses.append(ce.view(len(part), -1, 32).mean(1))
@@ -66,11 +71,15 @@ def evaluate(model, data, cfg, *, windows=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--books', type=Path, default=Path(os.getenv('PCAR_INPUTS', HERE.parent / 'inputs')))
+    p.add_argument(
+        '--books', type=Path, default=Path(os.getenv('PCAR_INPUTS', HERE.parent / 'inputs'))
+    )
     p.add_argument('--suite', choices=EVIDENCE['suites'], default='short')
     p.add_argument('--seed', type=int)
     p.add_argument('--steps', type=int)
-    p.add_argument('--device', choices=['cpu', 'cuda'], default='cuda' if torch.cuda.is_available() else 'cpu')
+    p.add_argument(
+        '--device', choices=['cpu', 'cuda'], default='cuda' if torch.cuda.is_available() else 'cpu'
+    )
     p.add_argument('--out', type=Path)
     p.add_argument('--skip-eval', action='store_true')
     a = p.parse_args()
@@ -87,7 +96,9 @@ def main():
     torch.manual_seed(seed)
     with torch.device(a.device):
         net = LM(cfg['d'], cfg['depth'])
-    result = dict(suite=a.suite, seed=seed, steps=steps, final_batch_nll=fit(net, train, cfg, trial, steps))
+    result = dict(
+        suite=a.suite, seed=seed, steps=steps, final_batch_nll=fit(net, train, cfg, trial, steps)
+    )
     if tests:
         result['eval'] = {i: evaluate(net, x, cfg) for i, x in tests.items()}
         result['avg_nll'] = float(np.mean(list(result['eval'].values())))

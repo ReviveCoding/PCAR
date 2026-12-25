@@ -1,4 +1,4 @@
-"""Gutenberg raw-byte operations. Edition selection belongs to the calling study."""
+"""Read Gutenberg text as bytes and verify the source edition."""
 from pathlib import Path
 import time
 import urllib.request
