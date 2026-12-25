@@ -1,0 +1,8 @@
+ARC-Easy_train https://huggingface.co/datasets/allenai/ai2_arc/resolve/main/ARC-Easy/train-00000-of-00001.parquet
+ARC-Challenge_validation https://huggingface.co/datasets/allenai/ai2_arc/resolve/main/ARC-Challenge/validation-00000-of-00001.parquet
+OBQA_train https://huggingface.co/datasets/allenai/openbookqa/resolve/main/main/train-00000-of-00001.parquet
+CSQA_validation https://huggingface.co/datasets/tau/commonsense_qa/resolve/main/data/validation-00000-of-00001.parquet
+QASC_validation https://huggingface.co/datasets/allenai/qasc/resolve/main/data/validation-00000-of-00001.parquet
+NQ_open https://huggingface.co/datasets/google-research-datasets/nq_open/resolve/main/nq_open/validation-00000-of-00001.parquet
+NQ_train https://huggingface.co/datasets/google-research-datasets/nq_open/resolve/main/nq_open/train-00000-of-00001.parquet
+SQuAD https://huggingface.co/datasets/rajpurkar/squad/resolve/main/plain_text/validation-00000-of-00001.parquet

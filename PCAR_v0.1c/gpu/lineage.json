@@ -1,0 +1,74 @@
+{
+  "corpus.py": {
+    "original": "b212e63584b4ed5329451f6da4e80b13f4921114cda179310556fba8f7ba3be4",
+    "release": "81c6eb6a354344679b4a9877d38cf97b0152ae981cc57cc52c4bfa1f626bd292",
+    "standalone": "b212e63584b4ed5329451f6da4e80b13f4921114cda179310556fba8f7ba3be4"
+  },
+  "stream16.py": {
+    "original": "c0868f8c9f187d024a9a3ab6b2665f69518a331edb64cdb0af76300b25ab7d6b",
+    "release": "c628775088e8263dff444040d36df94d974f94b6f9c30c0badfd313cb53224df",
+    "standalone": "f6fa019745899b0f362ac0ddd0145017780b8d37df998088a0d5f3b850d5dad0"
+  },
+  "prompt16.py": {
+    "original": "207f4f94f5805e4b525e4d2b5bfb4cfab621bbb278153d939789615750eb8545",
+    "release": "654c3f0e10864eb09995ae8c444dda47720540344db52c4b86efa6672fc4385d",
+    "standalone": "654c3f0e10864eb09995ae8c444dda47720540344db52c4b86efa6672fc4385d"
+  },
+  "lm16.py": {
+    "original": "cb0ee2adc5fe941eb80f9998ef70dd0274c05886304aa369b35d8d979d6ffff8",
+    "release": "e3460a8e265393801a2e7870161c479b1b7a5fbb6a4c25a0a8489a3f2240229c",
+    "standalone": "f0712c197d4eca265ef45c0cc01e081982a36c28daf377062eb59fc72c144c4a",
+    "previous_release": "06d8224bd66a8f5b83041ff28e9bd935650fe6a055a00332f13f7dfcf26d098e",
+    "efficiency_v1": "9293c486cc825c4dded914ec0c3be8415b7bad52ddb4bf69f2702920d3141da6"
+  },
+  "freeze16.py": {
+    "original": "7d44034895e7482310cf77f3f52b5544ff3197d14abf784fbae478a355539de0",
+    "release": "58e798bf872c49f2cbc357f1f93ec2e8b7f20184bd1611ceb1a8bfc1f0153de2",
+    "standalone": "7d44034895e7482310cf77f3f52b5544ff3197d14abf784fbae478a355539de0",
+    "previous_release": "7d44034895e7482310cf77f3f52b5544ff3197d14abf784fbae478a355539de0"
+  },
+  "guard16.py": {
+    "original": "20998dab8bd07e81cd4542c77912ccedfde49c20c9829d772b4f2fb917ad42fe",
+    "release": "20998dab8bd07e81cd4542c77912ccedfde49c20c9829d772b4f2fb917ad42fe",
+    "standalone": "20998dab8bd07e81cd4542c77912ccedfde49c20c9829d772b4f2fb917ad42fe"
+  },
+  "head16.py": {
+    "original": "cbf24df53b40bfa9c2f5439e62a25f1d34cbe7b0d4ee420e656cc68e8b47d934",
+    "release": "c4fd5d8b0beb157a85792a8c7b48d2d31ba69f237d95ec373a494fd080aafa58",
+    "standalone": "d9f4d9fc72946784f413ebcab0cc2c1326b863469d9c6a49c707521758601ed0",
+    "previous_release": "f13f5467c865314a363e9309e87dc21ca46fb50d95c776a67fc2a36b877ba4ff"
+  },
+  "common": {
+    "__init__.py": "bb2ba7cc0fcabb13764fb2250d666a65134c6fc3347e43c81216438e41c7d7be",
+    "backbone.py": "c51c96a6cfe5836987e81e82755e4d8a84216f2ba1285409bb1f77876d5b7fc9",
+    "books.py": "0b6e1467f8547464cf755a4692a4efc1bc3fb9da9a44840da79f0c60378c1bf3",
+    "corpus.py": "5007f9f4a056445a313239120537a1d7ecb91a8eaf90c218013c0d428fa7ee6f",
+    "experiment.py": "c8d5ed1430768467d204b3f2a3e24c33064a63e36e25580da05ce8d89ca4d6e3",
+    "integrity.py": "41d01a288e03a81369a4fa3668a1b92afa77f5e36eceff61167b6556f183d74c",
+    "qwen.py": "ffd617096989d21c703858510556cdecf45cd577cb159df46c2620ff3245fb1b",
+    "runtime.py": "e351a78eecd27f43859e5c84831c1e983600cde98d0f80d87e3d95ec824cdec9",
+    "stream.py": "759238debc5b75268439a6983c2cc91d12e1c3e1ede1dc77741584c198998ed0"
+  },
+  "previous_common": {
+    "__init__.py": "44dfe01ec2d8edde0753f6983d3a1c6175dc3a9f8ed0ef62513ce0a776bdc874",
+    "backbone.py": "5483fbcfed19b6d7941bcb1e1073a4f421519ae872b63bb49dcbbe629d1ee2ac",
+    "books.py": "0b6e1467f8547464cf755a4692a4efc1bc3fb9da9a44840da79f0c60378c1bf3",
+    "corpus.py": "d2fbc87fbd3a5681f776ec60eae18fcf146be73b6ed0fe219f5180f8e0d03795",
+    "experiment.py": "d35e08ad45cc2690658c5e69810f40e99c1af63ec5e279beb7938e88abd1ac55",
+    "integrity.py": "646cd320dce8ea88ccca17eb3fda8c6e08dac25a1172a36c5b65f4807d0210a0",
+    "qwen.py": "4a2b754d5dd82044c9f8608b698d2b1b0e4a1717174703ead0d8e6febe40272c",
+    "runtime.py": "60a3472fd8cfc955d2de212fe8532723ddd1691afa8ab8e5127b4ccbf897ec19",
+    "stream.py": "cc489ca2e682675939cc2d39f4b9e84dec2267e9929328c81f2fab53217ac0ba"
+  },
+  "efficiency_v1_common": {
+    "__init__.py": "b24e18dddb8cb795d7c6d51ddebe6e45f580dcc8203f40b4fb2eb83d08a7e1b0",
+    "backbone.py": "e0438de9e8a086a493e8f2bcd5e361fc8f2c80a194df2fe7b0e45d3da7d0bfb2",
+    "books.py": "0b6e1467f8547464cf755a4692a4efc1bc3fb9da9a44840da79f0c60378c1bf3",
+    "corpus.py": "5007f9f4a056445a313239120537a1d7ecb91a8eaf90c218013c0d428fa7ee6f",
+    "experiment.py": "d35e08ad45cc2690658c5e69810f40e99c1af63ec5e279beb7938e88abd1ac55",
+    "integrity.py": "41d01a288e03a81369a4fa3668a1b92afa77f5e36eceff61167b6556f183d74c",
+    "qwen.py": "ffd617096989d21c703858510556cdecf45cd577cb159df46c2620ff3245fb1b",
+    "runtime.py": "e351a78eecd27f43859e5c84831c1e983600cde98d0f80d87e3d95ec824cdec9",
+    "stream.py": "c29b3130746d518eb7932de7ed91a48df303d08c6d6181758ca7925aaba264b1"
+  }
+}

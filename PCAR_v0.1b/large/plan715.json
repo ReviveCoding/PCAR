@@ -1,0 +1,44 @@
+{
+  "modes": [
+    "v15",
+    "energy",
+    "linear",
+    "permuted",
+    "baseV",
+    "v14",
+    "v14sq",
+    "cross",
+    "ha",
+    "square",
+    "v15ce",
+    "vCE",
+    "free"
+  ],
+  "pilot": 15103,
+  "seeds": [
+    15173,
+    15187,
+    15217,
+    15227,
+    15233,
+    15241
+  ],
+  "lr": [
+    0.006,
+    0.024
+  ],
+  "steps": 78,
+  "cap": 1.35,
+  "batch": 64,
+  "primary": [
+    "HellaSwag",
+    "ARC-C",
+    "OBQA",
+    "PIQA"
+  ],
+  "secondary": [
+    "wino",
+    "bcopa"
+  ],
+  "main": "Macro over tasks, random AB order and its counterbalanced view averaged inside each item. NLL, accuracy and both views correct. Test transfer for frozen 7B, exact last block training. Counterfactual pairs are secondary reused. Pair smooth-max and BCE except CE only ablations. v15 vs energy/linear/permuted and removing branch. Strong baselines equally tuned. One pilot seed per LR per arm. No test selection."
+}

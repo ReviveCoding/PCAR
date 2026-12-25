@@ -1,0 +1,41 @@
+{
+  "train": [
+    1661,
+    2701,
+    1342
+  ],
+  "test": [
+    125,
+    1952,
+    203,
+    236,
+    4300,
+    1268,
+    36,
+    55
+  ],
+  "arms": [
+    "c4/pair",
+    "c4/none",
+    "c4/square",
+    "short",
+    "pair",
+    "sham"
+  ],
+  "seeds": [
+    15263,
+    15269,
+    15271,
+    15277
+  ],
+  "steps": 160,
+  "cap": 6.4,
+  "batch": 1,
+  "seq": 512,
+  "width": 640,
+  "depth": 25,
+  "windows": 6,
+  "lr": 0.00045,
+  "notes": "Re-test with shared NVRTC forward and backward, independent seeds, original C4, same books. 160 fixed and 6.4s. No architecture reselection. Equal matrix work per sequence (major GEMMs and triangular SDPA only) as additional criterion. Old methods preserve prior execution.",
+  "matrix_budget": 19766272000
+}

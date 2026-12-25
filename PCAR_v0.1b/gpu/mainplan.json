@@ -1,0 +1,42 @@
+{
+  "train": [
+    1661,
+    2701,
+    1342
+  ],
+  "test": [
+    125,
+    1952,
+    203,
+    236,
+    4300,
+    1268,
+    36,
+    55
+  ],
+  "arms": [
+    "c4/pair",
+    "c4/square",
+    "c4/none",
+    "short",
+    "pair",
+    "sham"
+  ],
+  "seeds": [
+    15121,
+    15131,
+    15137,
+    15139,
+    15149,
+    15161
+  ],
+  "steps": 384,
+  "cap": 11.2,
+  "batch": 1,
+  "seq": 512,
+  "width": 640,
+  "depth": 25,
+  "windows": 6,
+  "lr": 0.00045,
+  "notes": "C4 chosen on validation for low loss and cost among conv variants. Confirm using all held-out windows with paired initialization, counterbalanced ordering, same LR as v14. Main: equal updates and time. Primary estimand NLL vs same-backbone square, none, short. No checkpoint selection."
+}

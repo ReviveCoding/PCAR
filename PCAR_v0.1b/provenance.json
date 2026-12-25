@@ -1,0 +1,47 @@
+{
+  "source": "PCAR_v15_Code_and_Evidence.zip",
+  "source_sha256": "bf2d6fc3a58b9b0bfc289c48bcf005bce5e6fa32482de327630839e71bdda21e",
+  "evidence_sha256": {
+    "Comparisons.csv": "f9745c78c64a416665735e4290f54747bcc604b55c155ecc9e32913b7ea52fd8",
+    "large/clock15.jsonl": "786cf8d12ba2b0998bd0333dd935586f0d8742e4d7db830dfca046f306305374",
+    "large/repeat15.jsonl": "c6e79e9cd0c1bb74dfee376d95b03c017c1e81f3b0c4c817d86f4773b9b1ddc8",
+    "gpu/main15.jsonl": "7d3bce24de7d78b5bfbea1afadaeaf219f397a0436ad63ae712d3bddaad2b52e",
+    "gpu/fuse15.jsonl": "b98fe12f6b6c847886bca24ce0cf1fe4842822c0cf50bdbd6eb99c217b9a9d62"
+  },
+  "model": {
+    "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "assets": {
+      "config.json": "7463bb0ea78315365e6c6b74de4e73bbcc8359dfb0c5a737584e077d42c0b03c",
+      "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+      "model.safetensors.index.json": "624bf7c47cd12468fdc16e38a47cf4f19e0415b859a223ba3c027eed2f0e1028"
+    },
+    "torch": "2.7.1+cu126",
+    "gpu": "NVIDIA GeForce RTX 4090 Laptop GPU"
+  },
+  "books": {
+    "1661": "922e2a12ccb43a4c9544c260b2166c6ad2097aeb5957faeee113f173bb857cd0",
+    "2701": "b5e88b71a1cda068e9ab1d94344c9d932338ba6da1a66def97a1aecd9cfcc87d",
+    "1342": "db9ada266958b1876bb95abedc2e9531813daafcb2ff9c6cf1218d1bfe856883",
+    "125": "be8fe1edc228b5f74d5795425b68d329e9cf1a3926d3279ceb3f70d154e34573",
+    "1952": "20c7788eeae2fe3a0efd51a1f08b6723366a4be0778d65db219149a3522651d4",
+    "203": "95e4ce1153f8506d9903df84541cfa99c8ac6ad3ad69bcf5ea37d042d01a0a98",
+    "236": "571353c4c69d127020fb16cd6a566f1d80101bc0fc3cf2b0c2ea5678bf4c769f",
+    "4300": "e03094626f9528cf3fc287a49d6edbdbf47cd40483cb13ceb301e74e15ebbf9e",
+    "1268": "7133452f63b49690043b6c9af5516bd30f76b39ac6526dacfdc322ae4600a689",
+    "36": "8417469e3ab664749f7b36ebb85799075818207b0380b54c27d07d592a44117d",
+    "55": "969bffab7740d4d8a0bac332d78bd0152ad4a40a2efc52f06c74a9bb6120be75"
+  },
+  "rows": {
+    "tokens12.tmp": "bee9d10321d439f5176a38f52f25f78d2c29112714069326b05ccbedf8c1460c",
+    "pairs15.tmp": "dfa14eb8bef8c6a60d57eea3f6664b3eca269b981b74268e5344917eff0aa1e6"
+  },
+  "retained_sha256": {
+    "results.csv": "65bc5448d1ee938d14cbfc411c11c8665e08ebdd9d80ece4de0781f6011f2f3a",
+    "large/trained.jsonl": "a36e0aa6ea3baf9122b90adf2d80cc1bb8104e100e2f2da2fd452ca212b3f2e5",
+    "large/bound.jsonl": "eb091b5f66e461d6a19d07d967b26a86c0d2344da8b361c4b466deb2aad6506a",
+    "large/frequency.json": "a948c7f98e806ede95c356e0c22bcebe9369e3c13309d023ec1f03f288d749fe",
+    "large/plan715.json": "69dd8557aa5f6cf919b315c7d028c0d13dea9b60561135b6f6c7c7fc4a76206f",
+    "gpu/mainplan.json": "506c3d54b44f5a1f8736534726da71e10b089f73a89e7846dfe01b1578029c9e",
+    "gpu/fuseplan.json": "e9ed01a1758f631973f11c234745a06b89d76d55f94f30c1753e905c932d2381"
+  }
+}

@@ -1,0 +1,12 @@
+/.venv/
+/inputs/
+/runs/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.tmp
+.env
