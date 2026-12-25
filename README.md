@@ -2,9 +2,15 @@
 
 Path-Conditioned Attention Reconciliation (PCAR) tests whether multiplying features from different token positions improves next-byte prediction. These PyTorch and CUDA experiments vary the operation, the training budget and the tokens available to each model.
 
-In a five-layer decoder, the product reduced test negative log-likelihood (NLL) by 1.69% relative to a quadratic control given the same inputs and 4.4 seconds of training. In a 123M-parameter model, adding a product lowered byte perplexity by 0.51% at 160 updates. The longer runs left the size of the benefit uncertain.
+In a five-layer decoder, the product reduced test negative log-likelihood (NLL) by 1.69% relative to a quadratic control given the same inputs and 4.4 seconds of training. A post hoc comparison at 160 updates found 0.51% lower byte perplexity with a product in a 123M-parameter model. The longer runs left the size of the benefit uncertain.
 
 [Quick start](#quick-start) · [Results](#training-budget-and-test-loss) · [Mathematics](#how-the-interactions-work) · [Code and data](#three-experiments) · [Release v0.1.1](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.1)
+
+## Technical report
+
+[When Do Cross-Token Products Improve Next-Byte Prediction? (PDF)](docs/PCAR_Technical_Report.pdf) · [LaTeX source](docs/PCAR_Technical_Report.tex)
+
+The report compares two ways of measuring the contribution of a product. Switching it off in a trained six-layer model raised loss on all 14 seeds. When both models trained from scratch, only seven seeds favored the model with the product. Appendix D lists which comparisons can be recomputed from the release.
 
 ## Training budget and test loss
 
@@ -57,6 +63,12 @@ At 160 updates, disabling the product raised NLL by 0.00563 on average. Retraini
 [Per-seed logs](PCAR_v0.1c/gpu/lm16.jsonl) · [Aggregate scores](PCAR_v0.1c/gpu/lm16_scores.csv) · [Analysis code](PCAR_v0.1c/gpu/analyze.py)
 
 ## How the interactions work
+
+### What a product adds
+
+On a rectangle of side lengths $h$ and $k$, the smallest possible worst-case error in approximating $u+uw$ by any sum $a(u)+b(w)$ is $hk/4$. The alternating sum at the four corners is zero for every additive function and $hk$ for the product model. At least one corner must therefore have error of magnitude $hk/4$ or more. Subtracting the tangent plane at the center attains the bound.
+
+This result concerns one channel before further mixing. Two squares of mixed inputs can recover the product exactly, since $4uw=(u+w)^2-(u-w)^2$.
 
 ### Four positions per token
 
@@ -137,7 +149,7 @@ In a separate [synthetic memory test](PCAR_v0.1c/recency/confirm_summary.csv) at
 
 [Preconverting linear weights to BF16 and fusing the correction](GUIDE.md#gpu-execution-paths) reduced median forward latency from 5.035 to 3.484 ms (30.8%) for the 25-layer v0.1c byte model. The comparison used 12 paired measurements on an RTX 4090 Laptop GPU, batch size one, sequence length 512 and BF16 mixed precision on both paths.
 
-Storage for one copy of the weights and buffers fell from 469.84 to 235.47 MiB (49.9%). This comparison measures implementation changes within one model. Training time, cached decoding latency and total GPU memory use require separate measurements.
+Storage for one copy of the weights and buffers fell from 469.84 to 235.47 MiB (49.9%). The forward timings exclude setup and weight conversion. Both paths use the same model. Training time, cached decoding latency and total GPU memory use require separate measurements.
 
 ## Reproduce and benchmark
 
@@ -145,7 +157,7 @@ Storage for one copy of the weights and buffers fell from 469.84 to 235.47 MiB (
 | --- | --- |
 | `python -B check_release.py --recency` | Repeat 60 CPU training runs and compare five retrieval tables with the archived results. |
 | `python -B benchmark.py --paths --device cpu --samples 6` | Compare CPU inference paths on identical inputs. |
-| `python -B benchmark.py --paths --device cuda --samples 10` | Measure GPU latency, peak temporary allocations and numerical differences. Fused paths require a compatible GPU, CUDA 12 and NVRTC. |
+| `python -B benchmark.py --paths --device cuda --samples 12` | Measure GPU latency, peak temporary allocations and numerical differences. Fused paths require a compatible GPU, CUDA 12 and NVRTC. |
 
 Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](GUIDE.md) distinguish weight storage, temporary CUDA allocations and process memory.
 

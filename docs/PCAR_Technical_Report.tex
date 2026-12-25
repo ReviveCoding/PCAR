@@ -1,0 +1,806 @@
+% Compile twice with pdfLaTeX. Figures, table data and references are embedded.
+% The printed page boundaries keep each comparison with its uncertainty estimates.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathpazo}
+\usepackage[scaled=0.91]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage[letterpaper,left=0.92in,right=0.92in,top=0.88in,bottom=0.88in,headheight=15pt,headsep=15pt,footskip=29pt]{geometry}
+\usepackage{microtype,booktabs,tabularx,array,xcolor,tikz,fancyhdr}
+\usepackage[unicode,pdfencoding=auto,psdextra]{hyperref}
+\usepackage{bookmark}
+\definecolor{ink}{HTML}{182D40}
+\definecolor{teal}{HTML}{006C67}
+\definecolor{rust}{HTML}{A54622}
+\definecolor{graytext}{HTML}{445C6B}
+\definecolor{ruleline}{HTML}{BACACD}
+\definecolor{paper}{HTML}{EFF4F4}
+\definecolor{aqua}{HTML}{D8EBE8}
+\definecolor{peach}{HTML}{FAE8DC}
+\hypersetup{pdftitle={When Do Cross-Token Products Improve Next-Byte Prediction?},
+ pdfauthor={PCAR},pdfsubject={Path-Conditioned Attention Reconciliation, technical report},
+ pdfkeywords={causal language modeling, cross-token interactions, ablation, retraining, inference},
+ colorlinks=true,linkcolor=teal,citecolor=teal,urlcolor=teal,bookmarksnumbered=true}
+\ifdefined\pdfgentounicode\pdfgentounicode=1\fi
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.4pt plus 0.5pt minus 0.3pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\renewcommand{\arraystretch}{1.19}
+\setlength{\tabcolsep}{5pt}
+\setlength{\emergencystretch}{1.4em}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.45pt}
+\renewcommand{\footrulewidth}{0.35pt}
+\newcommand{\runhead}{Research report}
+\fancyhead[L]{\sffamily\fontsize{9}{10}\selectfont\color{teal}\bfseries PCAR\quad\textcolor{graytext}{/}\quad\textcolor{ink}{TECHNICAL REPORT}}
+\fancyhead[R]{\sffamily\small\color{graytext}\runhead}
+\fancyfoot[L]{\sffamily\fontsize{8.8}{10}\selectfont\color{graytext}Path-Conditioned Attention Reconciliation\quad / \quad 25 December 2026}
+\fancyfoot[R]{\sffamily\small\bfseries\color{teal}\thepage}
+\newcommand{\repo}{https://github.com/ReviveCoding/PCAR}
+\newcommand{\rev}{c8ec495f83a341122423ae31c5fb8d67dbdff654}
+\newcommand{\src}[2]{\href{\repo/blob/\rev/#1}{#2}}
+\newcommand{\srcA}[1]{\src{PCAR_v0.1a/Research.md}{#1}}
+\newcommand{\srcB}[1]{\src{PCAR_v0.1b/Research.md}{#1}}
+\newcommand{\srcC}[1]{\src{PCAR_v0.1c/Research.md}{#1}}
+\newcommand{\srcG}[2]{\src{PCAR_v0.1c/gpu/#1}{#2}}
+\newcommand{\evidence}[1]{\par\vfill\noindent{\fontsize{9.1}{11.4}\selectfont\sffamily\color{graytext}\textbf{Evidence}\enspace #1\par}}
+\newcommand{\sty}{\sffamily\bfseries\color{teal}}
+\newcommand{\sub}[1]{\par\addvspace{6pt}\noindent{\sffamily\bfseries\fontsize{12.7}{14.5}\selectfont\color{ink}#1}\par\nobreak\vspace{-3pt}}
+\newcommand{\lead}[1]{{\sffamily\bfseries\color{teal}#1}\enspace}
+\newcommand{\pagehead}[2]{\clearpage\renewcommand{\runhead}{#1}\refstepcounter{section}%
+\pdfbookmark[1]{\thesection\space #2}{sect\thesection}%
+{\sffamily\bfseries\fontsize{10}{12}\selectfont\color{teal}SECTION \thesection\par}\vspace{-3pt}
+{\fontsize{21.4}{24.2}\selectfont\bfseries\color{ink}#2\par}\nobreak\vspace{1pt}}
+\newcommand{\apphead}[2]{\clearpage\renewcommand{\runhead}{#1}\refstepcounter{section}%
+\pdfbookmark[1]{Appendix \thesection. #2}{app\thesection}%
+{\sffamily\bfseries\fontsize{10}{12}\selectfont\color{teal}APPENDIX \thesection\par}\vspace{-3pt}
+{\fontsize{20.8}{24}\selectfont\bfseries\color{ink}#2\par}\nobreak\vspace{1pt}}
+\newcommand{\tcap}[2]{\par\addvspace{5pt}\refstepcounter{table}\label{#1}%
+{\sffamily\fontsize{10.1}{12.2}\selectfont\textcolor{teal}{\bfseries Table \thetable.}\enspace\textbf{#2}\par}\nobreak\vspace{-2pt}}
+\newcommand{\fcap}[2]{\par\nobreak\vspace{-3pt}\refstepcounter{figure}\label{#1}%
+{\sffamily\fontsize{9.55}{12.25}\selectfont\color{graytext}\textcolor{teal}{\bfseries Figure \thefigure.}\enspace #2\par}}
+\newcommand{\note}[1]{\par\nobreak\vspace{-2pt}{\sffamily\fontsize{9.45}{12.2}\selectfont\color{graytext}#1\par}}
+\newcommand{\ts}{\sffamily\fontsize{9.7}{11.6}\selectfont}
+\newcommand{\tinyts}{\sffamily\fontsize{9.25}{11.15}\selectfont}
+\newcommand{\sep}{\unskip\enspace\textcolor{ruleline}{\textbar}\enspace}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\softmax}{\operatorname{softmax}}
+\newcommand{\nll}{\operatorname{NLL}}
+\newcommand{\ppl}{\operatorname{PPL}}
+\newcommand{\cmark}[1]{\textcolor{teal}{\bfseries #1}}
+\newcommand{\sref}[1]{Section~\ref{#1}}
+\newcommand{\aref}[1]{Appendix~\ref{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newtheoremstyle{pcar}{5pt}{2pt}{\normalfont}{}{\sffamily\bfseries\color{teal}}{.}{.45em}{}
+\theoremstyle{pcar}
+\newtheorem{prop}{Proposition}
+\newtheorem{lemma}{Lemma}
+\renewcommand{\proofname}{\sffamily Proof}
+\newcommand{\plotfont}{\sffamily\fontsize{9.0}{10.6}\selectfont}
+\newcommand{\point}[4]{\fill[#4] (#1,#2) circle[radius=#3pt];}
+\begin{document}
+\color{ink}\raggedbottom
+\pdfbookmark[0]{PCAR}{start}
+\renewcommand{\runhead}{Studies v0.1a, v0.1b and v0.1c}
+{\fontsize{27}{31}\selectfont\bfseries When Do Cross-Token Products\\Improve Next-Byte Prediction?\par}
+{\large\sffamily\color{teal}Path-Conditioned Attention Reconciliation\par}
+{\small\sffamily\color{graytext}25 December 2026\sep \href{\repo}{ReviveCoding/PCAR}\sep \href{\repo/releases/tag/v0.1.1}{Research archive v0.1.1}\par}
+\vspace{5pt}
+{\color{teal}\hrule height 1.2pt}
+\sub{Abstract}
+We tested whether a causal decoder benefits from multiplying values at two earlier positions when a control has access to both. In a five-layer byte model, replacing the square of the older value with the product reduced test negative log-likelihood from 1.91609 to 1.88368 nats per byte (1.69\%) under a 4.4-second training limit. All six seeds favored the product. We give a sharp bound on how closely an additive function of the two values can approximate this operation. In a 123-million-parameter model, a four-position product lowered byte perplexity by 0.51\% at 160 updates relative to a retrained control. This post hoc estimate pools ten seeds from two experiments. At 384 updates, the six-seed interval included zero. In a six-layer model, removing the fitted product increased loss for all 14 seeds, yet only seven favored the product over a model trained without it. We also derive a factorization of rank at most two for a signed interaction at the final query of frozen Qwen2.5-7B-Instruct. On 512 binary questions, the accuracy difference from rank-one LoRA was \(-0.317\) percentage points (95\% interval \([-0.757,+0.098]\)).
+
+\refstepcounter{section}\pdfbookmark[1]{1. Introduction}{intro}
+\sub{1\quad Introduction}
+At position \(j\), a causal decoder has access to a newer value \(u=v_{j-1}\) and an older value \(w=v_{j-2}\). Consider two transformations of one channel, \(u+uw\) and \(u+w^2\). Both use one multiplication and one addition. In the first, the older value changes the slope with respect to \(u\) from one to \(1+w\). In the second, that slope stays at one.
+
+The size of the apparent gain depends on the comparison. Relative to our original two-slot decoder (HA2), the product model reduced loss by 10.40\% after 2.8 seconds. It also gained access to values across a block boundary. The square control preserves that access. We tested it on a separate set of books, so subtracting the two percentage reductions would confound the change in access with the changes in data and budget.
+
+A second comparison concerns the other weights. If they have learned to rely on a product, removing it may damage a checkpoint even when an equally good model could have been trained without it. We measure the loss after both interventions on the same evaluation windows.
+
+\sub{Three comparisons}
+{\ts\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Question & What stays fixed & What changes\\
+\midrule
+Operation (\sref{sec:matched}) & Input lags and parameter count & One factor in a multiplication\\
+Adaptation (\sref{sec:adapt}) & Evaluation windows & Which weights can adjust\\
+Budget (\sref{sec:budgets}) & Initial seed and data stream & Stopping time or update count\\
+\bottomrule
+\end{tabularx}}
+Section~\ref{sec:qwen} tests whether a directional interaction changes binary decisions in a frozen language model. Section~\ref{sec:cost} measures the cost of the byte model and studies the order information needed to recover the latest value of a key.
+\evidence{\srcA{Two-position decoder}\sep \srcB{Four-position correction}\sep \srcC{Centered model and transfer}}
+
+\pagehead{Background and estimands}{What a product can add}\label{sec:role}
+For a fixed query \(t\), let \(J\) select a position \(j\) in its causal block with attention probability \(p_{tj}\). In one channel, write \(U=u_J\), \(W=w_J\), with zero padding at the start of a sequence. Products across channels are elementwise.
+
+\sub{Pairing matters even when the marginal means agree}
+Let \(\mu_U=\E_p U\) and \(\mu_W=\E_p W\). Expanding the covariance gives the local output
+\begin{equation}
+ \sum_j p_{tj}(u_j+u_jw_j)=\mu_U+\mu_U\mu_W+\operatorname{Cov}_p(U,W).
+ \label{eq:cov}
+\end{equation}
+Consider \((1,1,-1,-1,1)\) and \((1,-1,1,-1,1)\) with equal weight on their four adjacent pairs. Both lagged variables have mean zero and second moment one. In the first sequence two pairs have equal signs. In the second all signs alternate. The product outputs are \(0\) and \(-1\), respectively. The square control returns \(1\) for both.
+
+\begin{prop}[Best additive approximation]\label{prop:mixed}
+On \(R=[u_0,u_1]\times[w_0,w_1]\), let \(f(u,w)=u+uw\), with side lengths \(h=u_1-u_0>0\) and \(k=w_1-w_0>0\). Then
+\[
+ \inf_{a,b}\ \sup_{(u,w)\in R}\left|f(u,w)-a(u)-b(w)\right|=hk/4 .
+\]
+\end{prop}
+\begin{proof}
+The alternating corner sum vanishes for every \(a(u)+b(w)\). For \(f\) it equals
+\[
+ f(u_1,w_1)-f(u_1,w_0)-f(u_0,w_1)+f(u_0,w_0)
+   =(u_1-u_0)(w_1-w_0)=hk.
+\]
+If the uniform error is \(E\), the triangle inequality gives \(hk\le4E\). Let \(c,d\) be the midpoints of the two intervals. Subtracting the additive function \((1+d)u+cw-cd\) leaves \((u-c)(w-d)\), whose maximum absolute value is \(hk/4\).
+\end{proof}
+The result concerns a single channel before further mixing. Two squares of mixed inputs recover \(uw=((u+w)^2-(u-w)^2)/4\) exactly.
+
+\sub{When the new term lowers loss}
+For logits \(z\), probabilities \(p=\softmax(z)\) and target \(y\), the change in log loss is
+\[
+ \ell(z+d,y)-\ell(z,y)=\log\!\left(\textstyle\sum_j p_j e^{d_j}\right)-d_y .
+\]
+A gain requires \(d_y\) to exceed the log of the weighted mean of \(e^{d_j}\). The approximation bound alone says nothing about the direction of this change.
+\sub{Relation to prior work}
+Gated convolutions multiply filtered features \cite{dauphin}. KV shifting changes the positions available to the query \cite{xu}. The square control fixes the lags and changes one factor.
+
+The 2-simplicial Transformer combines two values through a tensor product \cite{clift}. Differential attention subtracts attention maps \cite{ye}. In \sref{sec:qwen}, we subtract two outer products of prefix weights to assign a signed coefficient to each ordered pair.
+\evidence{\src{pcar_common/backbone.py}{Local value transform}\sep \srcA{Decoder equations and controls}}
+
+\pagehead{Model construction}{From two values to four positions}\label{sec:op}
+\sub{Five-layer decoder \textnormal{(v0.1a)}}
+Each head applies causal softmax attention within a block of 32 positions, using scores \(q_t^\top k_j/8\) and transformed values \(v_{j-1}+v_{j-1}\odot v_{j-2}\). Lags cross block boundaries. A remote read \(R_t\) uses the final two original key-value pairs from each past block in layer three and from the previous block elsewhere. It mixes with local output \(L_t\) as \((1-\alpha_t)L_t+\alpha_t R_t\), where \(\alpha_t=0\) in the first block and \(1/(2+(t\bmod 32))\) thereafter. Layer three retains a quadratic cost.
+
+\sub{C4 backbone \textnormal{(v0.1b and v0.1c)}}
+In the 25-layer C4 backbone, every fourth layer uses causal attention within blocks of 128 positions. The other layers apply a four-tap filter \(f\) in each channel, with zero left padding.
+\begin{equation}
+ z_t=q_t\sum_{j=0}^{3} f_j k_{t-j}v_{t-j}+r_t .
+ \label{eq:c4}
+\end{equation}
+Number layers from one and positions from zero. Only layers \(2,6,10,14,18,22\) add \(r_t\). Each learns one gain \(\gamma\) per channel. For \(t<3\), \(r_t=0\). Otherwise v0.1b uses
+\begin{equation}
+ r_t^{(b)}=\frac{\gamma}{4}(k_t-k_{t-2})(v_{t-1}-v_{t-3}).
+ \label{eq:four}
+\end{equation}
+In v0.1c let \(k,v\in\R^4\) list each channel from newest to oldest. With \(a=(3,-1,-1,-1)^\top/3\) and \(b=(-1,3,-1,-1)^\top/3\), the query gates the product of two centered contrasts.
+\begin{equation}
+ r_t^{(c)}=\frac{3\gamma}{8}\left(1+\frac12\tanh q_t\right)(a^\top k)(b^\top v).
+ \label{eq:center}
+\end{equation}
+\begin{center}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\plotfont]
+\foreach \x/\title in {0/{Difference product},222/{Centered product (scaled by 9)}}{
+  \node[font=\sffamily\bfseries\small,text=ink] at (\x+100,11) {\title};
+  \foreach \i in {0,1,2,3}{
+    \node[graytext] at (\x+65+23*\i,-6) {\i};
+    \node[graytext] at (\x+44,-24-21*\i) {\i};}
+  \node[graytext,rotate=90] at (\x+28,-55){Key lag};
+  \node[graytext] at (\x+100,-108){Value lag};}
+\foreach \x/\arr in {0/{0,1,0,-1,0,0,0,0,0,-1,0,1,0,0,0,0},222/{-3,9,-3,-3,1,-3,1,1,1,-3,1,1,1,-3,1,1}}{
+ \foreach \val [count=\n from 0] in \arr{
+  \pgfmathtruncatemacro{\i}{mod(\n,4)}
+  \pgfmathtruncatemacro{\j}{floor(\n/4)}
+  \def\bg{paper}\def\fg{graytext}
+  \ifnum\val>0\def\bg{aqua}\def\fg{teal}\fi
+  \ifnum\val<0\def\bg{peach}\def\fg{rust}\fi
+  \node[fill=\bg,text=\fg,minimum width=22pt,minimum height=20pt,inner sep=0pt] at (\x+65+23*\i,-24-21*\j) {\(\val\)};}}
+\end{tikzpicture}
+\end{center}
+\fcap{fig:matrix}{Coefficients of \(k_{t-i}v_{t-j}\) inside each contrast product, before scaling or gating. Divide the right panel by nine. Row and column sums vanish in both panels. Only the left matrix excludes all self-pairs.}
+\begin{prop}[Offset invariance]\label{prop:offset}
+For fixed \(q_t\), a common offset to all four keys or to all four values leaves either correction unchanged. See \aref{app:proof}.
+\end{prop}
+Four taps per channel cost \(O(nd)\) for \(n\) positions of width \(d\). Projections and feedforward layers still cost \(O(nd^2)\).
+\evidence{\src{PCAR_v0.1a/pcar.py}{Decoder}\sep \src{PCAR_v0.1b/gpu/select15.py}{C4}\sep \src{pcar_common/backbone.py}{Contrasts and gains}}
+
+\pagehead{Experimental design}{Data, budgets and paired comparisons}\label{sec:methods}
+We concatenated the body text of Project Gutenberg books 1661, 2701 and 1342 and sampled byte offsets. A window can cross a book boundary. History resets at the start of each sequence. We held out separate book IDs for evaluation, with possible overlap in authors, editions and style.
+
+\sub{Evaluation samples}
+{\ts\begin{tabularx}{\linewidth}{@{}Yrrrl@{}}
+\toprule
+Experiment & Seeds & Books & Windows per book & Training limit\\
+\midrule
+Two values, original HA2 & 6 & 3 & 16 at 256 & 768 steps, 2.8 s\\
+Two values, matched inputs & 6 & 3 & 16 at 256 & 1,536 steps, 4.4 s\\
+C4, standard & 6 & 8 & 6 at 512 & 384 steps, 11.2 s\\
+C4, fused CUDA & 4 & 8 & 6 at 512 & 160 steps, 6.4 s\\
+Centered C4 & 4 & 6 & 4 at 512 & 160 steps, 4.8 s\\
+Frozen C4, additional fitting & 4 & 8 & 8 at 512 & 64 extra steps\\
+\bottomrule
+\end{tabularx}}
+\note{The two decoder panels use separate books. The two C4 implementations share eight books. Centered C4 reuses six of those books. The frozen panel uses eight further titles.}
+For model \(m\), seed \(s\), book \(b\) and evaluation window \(w\) of length \(T\), the per-byte negative log-likelihood and paired difference are
+\begin{align}
+ L_{msbw}&=-T^{-1}\sum_{t=1}^{T}\log p_m(x_{t+1}\mid x_{1:t}),\\
+ \Delta&=\frac{1}{SB}\sum_{s=1}^{S}\sum_{b=1}^{B}
+  \left(\overline L_{\mathrm{product},sb}-\overline L_{\mathrm{control},sb}\right).
+ \label{eq:delta}
+\end{align}
+The bar averages windows within each book. We weight the \(S\) seeds and \(B\) books equally. For grand mean control loss \(L_0\), the relative NLL reduction is \(-100\Delta/L_0\) percent. Byte perplexity is the exponential of grand mean NLL, so its relative reduction is \(100(1-\exp\Delta)\) percent. Negative \(\Delta\) favors the product.
+
+\sub{Equal updates and equal time}
+Each main GPU update covers 512 target bytes. Within each seed, the models see the same ordered windows until one stops. Timed and fixed-step measurements share a training trajectory. The C4 timers include updates and exclude preparation and evaluation. We use the last checkpoint within the time limit.
+
+\sub{Uncertainty}
+For the 25-layer models, we resampled seeds and books independently, retaining the pairing between models. We used 20,000 bootstrap samples for v0.1b and 12,000 for v0.1c. The exact test holds books fixed and assumes invariance under independent sign flips of seed differences. With four seeds the smallest two-sided \(p\)-value is \(2/16=0.125\), even if a percentile interval excludes zero. Windows from one book share a source.
+\evidence{\src{PCAR_v0.1a/evidence.json}{Window scores}\sep \src{PCAR_v0.1b/gpu/mainplan.json}{C4 plan}\sep \srcG{analyze.py}{Paired analysis}\sep \srcG{lm16.py}{Timing loop}}
+
+\pagehead{Language modeling results}{A matched comparison of two operands}\label{sec:matched}
+We trained each five-layer decoder from scratch with 2,265,216 active parameters. At 4.4 seconds, replacing \(w^2\) with \(uw\) lowered loss by 0.03241 nats per byte, or \textbf{1.69\% in NLL} and \textbf{3.19\% in byte perplexity}. The reductions by book were 0.0280, 0.0500 and 0.0192 nats per byte in the order shown in Table~\ref{tab:two}. After averaging over seeds, 43 of 48 windows favored the product.
+
+\tcap{tab:two}{Product versus square of the older value on books 46, 514 and 1184}
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Budget & Product & Square & NLL reduction & Adjusted interval for \(\Delta\) & Wins\\
+\midrule
+768 updates & 2.01192 & 2.05888 & 2.28\% & \([-0.06756,-0.02651]\) & 6/6\\
+1,536 updates & 1.88685 & 1.92023 & 1.74\% & \([-0.05178,-0.01660]\) & 6/6\\
+4.4 seconds & 1.88368 & 1.91609 & \cmark{1.69\%} & \([-0.05578,-0.01088]\) & 6/6\\
+\bottomrule
+\end{tabular*}}
+\note{The original analysis supplies the square means, seed wins and intervals adjusted for 15 contrasts. Timed means cover 1,638.0 updates for the product and 1,632.7 for the square. Values are rounded independently.}
+\begin{center}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\plotfont]
+\foreach \v/\labeltext in {-0.12/{$-0.12$},-0.08/{$-0.08$},-0.04/{$-0.04$},0/{$0$},0.04/{$+0.04$}}{
+ \draw[ruleline] ({298+1250*\v},7)--({298+1250*\v},-84);
+ \node[graytext] at ({298+1250*\v},-95) {\labeltext};}
+\draw[graytext,line width=.7pt] (298,7)--(298,-84);
+\foreach \name/\y/\lo/\d/\hi/\col/\w in
+ {Two-value mean/0/-.13077/-.09400/-.05937/teal/6,
+ Older value squared/-19/-.05578/-.03241/-.01088/teal/6,
+ Newer value squared/-38/-.06888/-.02348/.03044/graytext/5,
+ Key variant/-57/-.04563/-.01617/.01561/graytext/4,
+ Alternating variant/-76/-.01072/.00785/.02498/rust/2}{
+ \node[anchor=west] at (0,\y){\name};
+ \draw[\col,line width=1.15pt] ({298+1250*\lo},\y)--({298+1250*\hi},\y);
+ \foreach \x in {\lo,\hi}{\draw[\col] ({298+1250*\x},\y-3)--({298+1250*\x},\y+3);}
+ \fill[\col] ({298+1250*\d},\y) circle (2.75pt);
+ \node[anchor=east] at (412,\y){\(\pgfmathprintnumber[fixed,precision=5,fixed zerofill,showpos]{\d}\)};
+ \node[anchor=east] at (450,\y){\w/6};}
+\end{tikzpicture}
+\end{center}
+\fcap{fig:forest}{Product minus control at 4.4 seconds, in nats per byte. Dots mark means and lines give the adjusted intervals. Right columns show the difference and seed wins. Squaring the newer value allowed 106 more updates on average. The alternating variant reached 1.87583, the lowest mean in this panel.}
+
+\sub{Does a similar effect appear in the larger model?}
+At 160 updates, the v0.1b product reduced NLL relative to uncorrected C4 by 0.004696 in six standard runs and 0.005731 in four fused CUDA runs. Weighting these groups by \(6/10\) and \(4/10\) gives a product NLL of 2.203967. The groups share eight books. Rounding in the backward pass differs between implementations.
+
+\tcap{tab:early}{C4 at 160 updates, eight books and ten seeds}
+{\tinyts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Retrained control & NLL & \(\Delta\) NLL & 95\% interval & PPL drop & Wins\\
+\midrule
+C4 without correction & 2.209077 & \(-0.005110\) & \([-0.007468,-0.002823]\) & \cmark{0.51\%} & 10/10\\
+C4 with sum of squares & 2.207601 & \(-0.003633\) & \([-0.006007,-0.000987]\) & 0.36\% & 8/10\\
+Short conv., global attention & 2.208938 & \(-0.004971\) & \([-0.007407,-0.002613]\) & 0.50\% & 9/10\\
+\bottomrule
+\end{tabular*}}
+\note{We chose the common checkpoint after inspecting both studies. Group means determine the effect sizes. The intervals and seed counts come from the original analysis because per-seed control logs are missing. See \aref{app:experiments}.}
+\evidence{\srcA{All decoder comparisons}\sep \src{PCAR_v0.1a/evidence.json}{Product windows}\sep \src{PCAR_v0.1b/results.csv}{C4 means}\sep \srcB{Paired tests}}
+
+\pagehead{Ablation and retraining}{What remains after retraining?}\label{sec:adapt}
+Let \(L(\theta,\beta)\) be loss on a common evaluation sample. The shared weights are \(\theta\), and \(\beta\) controls the interaction. After joint fitting, define \(F=L(\hat\theta,\hat\beta)\) and \(C=L(\hat\theta,0)\). Let \(B=L(\theta_0,0)\) use a separately trained control. Adding and subtracting the cut loss \(C\) gives
+\begin{equation}
+ \underbrace{F-B}_{\text{retrained comparison}}=
+ \underbrace{(F-C)}_{D\text{, fitted contribution}}+
+ \underbrace{(C-B)}_{R\text{, residual}} .
+ \label{eq:identity}
+\end{equation}
+A negative \(D\) measures the loss saved by keeping the product at fixed weights. When \(R>0\), the separately trained control recovers some or all of that loss. The residual includes changes in the shared weights and the optimization path. Equation~\eqref{eq:identity} does not distinguish their causes.
+
+\sub{A 14-seed test of compensation}
+The six-layer model used width 64, length 128 and 320 updates. All 14 seeds had \(D<0\). Against a retrained control, the mean difference was \(+0.002267\) for the first six seeds and \(-0.001510\) for the next eight. Both groups used the same ten books.
+\begin{center}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\plotfont]
+\foreach \v/\name in {-0.015/{$-0.015$},-0.005/{$-0.005$},0/0,.010/{$+0.010$},.020/{$+0.020$}}{
+ \draw[ruleline] ({206+5400*\v},10)--({206+5400*\v},-67);
+ \node[graytext] at ({206+5400*\v},-79){\name};}
+\draw[graytext,line width=.85pt] (206,10)--(206,-67);
+\foreach \name/\y/\lo/\d/\hi/\col in
+ {Fitted term \(D\)/0/-.01570298/-.01232816/-.00863237/teal,
+ Residual \(R\)/-28/.00060524/.01243652/.02286717/rust,
+ Total \(F-B\)/-56/-.01029657/.00010837/.01029973/ink}{
+ \node[anchor=west] at (0,\y){\name};
+ \draw[\col,line width=1.5pt] ({206+5400*\lo},\y)--({206+5400*\hi},\y);
+ \foreach \x in {\lo,\hi}{\draw[\col,line width=.85pt] ({206+5400*\x},\y-3.3)--({206+5400*\x},\y+3.3);}
+ \fill[\col] ({206+5400*\d},\y) circle (3pt);
+ \node[anchor=east,text=\col] at (429,\y){\(\pgfmathprintnumber[fixed,precision=6,fixed zerofill,showpos]{\d}\)};}
+\end{tikzpicture}
+\end{center}
+\fcap{fig:decomp}{Centered product in the six-layer model. Bars show paired 95\% intervals in nats per byte. The fitted contribution and residual nearly cancel. All three means are rounded independently.}
+The total difference was \(+0.000108\), with a paired 95\% interval of \([-0.010297,+0.010300]\). Only 7 of 14 seeds favored the product. The two-sided seed sign-flip test gave \(p=0.983\). The interval still allows effects in either direction.
+
+\sub{Can a single gain repair the fitted logits?}
+For the first six seeds, the two supporting lines in \aref{app:proof} give a lower bound of \(2.2558076\) nats per byte for any common interpolation or extrapolation between the cut and full logits. The retrained control reached \(2.2542071\). A single scale therefore leaves a gap of at least \(0.001600\) on these observations. The bound fixes both sets of final logits and allows no input-dependent scaling.
+
+\sub{A frozen backbone changes the test}
+On eight additional books, fitting 3,840 gains reduced NLL from 2.196093 to 2.191006. Given the same 64 batches, the sum of squares reached 2.182280 and beat the product in 31 of 32 seed-book combinations. The combinations share seeds and books. The evaluation books and fitting procedure both changed, so this reversal cannot be attributed to freezing alone.
+\evidence{\srcG{late_cpu.csv}{Fourteen seeds}\sep \srcG{convex_bounds.csv}{Convex bound}\sep \srcG{freeze16_diff.csv}{Frozen comparisons}}
+
+\pagehead{Training budgets}{When the stopping rule changes the ranking}\label{sec:budgets}
+After 160 updates, each model had seen 81,920 target bytes per seed. Centered C4 had the lowest mean NLL among ten configurations. Under a 4.8-second limit, the uncorrected model finished seven more updates on average and had lower mean NLL. Both intervals for centered minus uncorrected C4 include zero.
+
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
+\toprule
+Budget & Centered & Control & \(\Delta\) & Paired 95\% interval\\
+\midrule
+160 updates & 2.186349 & 2.188013 & \(-0.001664\) & \([-0.006355,+0.002892]\)\\
+4.8 seconds & 2.339358 & 2.313882 & \(+0.025476\) & \([-0.010019,+0.083834]\)\\
+\bottomrule
+\end{tabular*}}
+\begin{center}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\plotfont]
+\node[anchor=west] at (0,21){\bfseries Seed};
+\node at (125,21){\bfseries 160 updates};
+\node at (297,21){\bfseries 4.8 seconds};
+\node at (416,21){\bfseries Steps};
+\fill[paper] (0,-94) rectangle (450,-74);
+\foreach \x/\scale/\l/\r in {106/8800/{$-0.006$}/{$+0.006$},278/440/{$-0.12$}/{$+0.12$}}{
+ \draw[graytext] (\x,10)--(\x,-94);
+ \foreach \xx/\txt in {-52.8/\l,52.8/\r}{
+  \draw[ruleline] (\x+\xx,10)--(\x+\xx,-94);
+  \node[graytext] at (\x+\xx,-105){\txt};}
+ \node[graytext] at (\x,-105){0};}
+\foreach \s/\y/\d/\e/\steps in {16301/0/-.00512824/-.01268633/{136 / 140},
+ 16307/-21/.00382483/-.00135732/{128 / 128},
+ 16319/-42/-.00445956/.11216235/{64 / 88},
+ 16333/-63/-.00089308/.00378430/{128 / 128},
+ Mean/-84/-.00166401/.02547575/{114 / 121}}{
+ \node[anchor=west] at (0,\y){\s};
+ \node at (416,\y){\steps};
+ \foreach \x/\ratio/\delta in {106/8800/\d,278/440/\e}{
+  \ifdim\delta pt<0pt\def\cc{teal}\else\def\cc{rust}\fi
+  \draw[\cc,line width=1.7pt] (\x,\y)--({\x+\ratio*\delta},\y);
+  \fill[\cc] ({\x+\ratio*\delta},\y) circle(2.6pt);
+  \node[anchor=east] at (\x+104,\y){\(\pgfmathprintnumber[fixed,precision=5,fixed zerofill,showpos]{\delta}\)};}}
+\end{tikzpicture}
+\end{center}
+\fcap{fig:seeds}{Centered minus control NLL, averaged over six books. Horizontal scales differ by a factor of 20. Values to the left of zero favor the product. The last column gives timed updates for the centered model and control, respectively.}
+
+\sub{Sensitivity to one timed run}
+On seed 16319 the control completed 24 more updates and its loss was lower by 0.11216. Omitting that seed changes the timed mean difference from \(+0.02548\) to \(-0.00342\). We retain all four seeds. Other GPU work overlapped part of the experiment, so the measurements cannot establish which model would win on an idle device.
+
+\sub{Which architectural change accounts for the gain?}
+At 160 updates the v0.1b formula in this experiment scored 2.271805 with an absolute position waveform of strength 0.04 and 2.188915 at zero strength. Substituting the centered product at zero strength reduced loss by a further 0.002566. In that order, the waveform change accounts for 97.0\% of the combined reduction.
+
+The centered product reduced NLL relative to the sum of squares by 0.007753 nats per byte (paired 95\% interval for the difference \([-0.015337,-0.000804]\)). All four seeds favored the product, giving the minimum two-sided sign-flip \(p=0.125\). The model with freely learned contrast coefficients trailed by only 0.000042. Against uncorrected C4, \(D=-0.005629\) and \(R=+0.003965\) yield \(F-B=-0.001664\).
+\evidence{\srcG{lm16.jsonl}{Original runs}\sep \srcG{lm16_scores.csv}{Means by budget}\sep \srcG{lm16_diff.csv}{Paired contrasts}}
+
+\pagehead{Transfer to a frozen model}{A directional interaction for one query}\label{sec:qwen}
+The byte models use fixed lags. For Qwen2.5-7B-Instruct \cite{qwen}, we keep all 28 pretrained layers frozen and learn a correction to a binary answer margin. The correction uses every valid token before the final query.
+
+For one query head, let \(p\) be a distribution over the prefix and \(h_i\in[-1,1]\) the score of key \(i\) along a learned direction. Define
+\begin{equation}
+ f_i=p_i(h_i-\textstyle\sum_jp_jh_j),\qquad
+ \phi=f/\sqrt{\lVert f\rVert_2^2+10^{-4}} .
+ \label{eq:role}
+\end{equation}
+A neighboring query head in the same key-value group gives \(\psi\) by the same rule. Since \(\sum_i p_i=1\), the centered scores sum to zero after weighting by \(p\). Normalization preserves this property. See \aref{app:transfer} for the full readout.
+
+\begin{prop}[An exact signed interaction]\label{prop:skew}
+For \(A=\phi\psi^\top-\psi\phi^\top\), the diagonal and all row and column sums vanish. The rank is at most two. For any two value channels \(x,y\in\R^n\),
+\begin{equation}
+ x^\top A y=(x^\top\phi)(\psi^\top y)-(x^\top\psi)(\phi^\top y).
+ \label{eq:bilinear}
+\end{equation}
+\end{prop}
+\begin{proof}
+Skew symmetry gives \(A_{ii}=0\). The zero sums give \(A\one=A^\top\one=0\). The column space lies in \(\operatorname{span}\{\phi,\psi\}\). Expanding the two outer products proves \eqref{eq:bilinear}.
+\end{proof}
+Two weighted summaries give every adjacent channel pair in \(O(nd)\) work for prefix length \(n\) and width \(d\), at a fixed head count. The readout never forms the \(n\times n\) matrix. Repeating it at every query can take quadratic time. The frozen model still computes its own attention.
+
+We fitted the readouts on WinoGrande and COPA. Transfer used 128 questions each from PAWS-Wiki, QNLI, MRPC and BoolQ. We averaged the scores for both option orders within each question. LoRA \cite{hu} modifies the last attention output projection and recomputes the remainder of the block.
+\tcap{tab:qwen}{Four held-out tasks on 512 questions, averaged over both answer orders}
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{96 updates} & \multicolumn{2}{c}{0.45 s of branch updates}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Readout & Accuracy & NLL & Accuracy & NLL\\
+\midrule
+Original + temperature & 80.713\% & 0.432689 & 80.713\% & 0.432689\\
+Shared V & 80.054\% & 0.432560 & 80.054\% & 0.432560\\
+Directional product & 80.005\% & 0.432596 & 80.200\% & 0.433612\\
+Sum of squares & 80.078\% & 0.433206 & 80.029\% & 0.435225\\
+Rank-one LoRA & 80.322\% & 0.429398 & 80.127\% & 0.431548\\
+\bottomrule
+\end{tabular*}}
+\note{NLL is per binary answer. The first two rows are shared references. The timer excludes feature extraction, reference fitting and evaluation. The directional product and LoRA each learn 7,168 additional parameters.}
+The accuracy gap at 96 updates was \(-0.317\) percentage points (product minus LoRA, 95\% interval \([-0.757,+0.098]\)). Temperature scaling \cite{guo} reduced the original NLL from 1.781972 to 0.432689 without changing a decision. The directional readout scored 0.432596, just 0.000093 below this calibrated reference.
+\evidence{\src{pcar_common/qwen.py}{Final-query features}\sep \srcG{head16_scores.csv}{Scores}\sep \srcG{head16_delta.csv}{Intervals}}
+
+\pagehead{Inference and retrieval}{Cost, reach and the role of order}\label{sec:cost}
+\sub{Two implementations of the same byte model}
+We timed two implementations of the same randomly initialized v0.1c byte model on identical inputs. Both used BF16 mixed precision with a fused four-tap filter. The reference retained FP32 weights. The second implementation converted the linear weights to BF16 before timing and fused the correction into the filter kernel.
+
+\tcap{tab:cost}{Batch-one forward pass on an NVIDIA GeForce RTX 4090 Laptop GPU}
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Measurement & Reference & Optimized & Reduction\\
+\midrule
+128 bytes, median latency & 4.147 ms & 2.542 ms & 38.7\%\\
+512 bytes, median latency & 5.035 ms & 3.484 ms & \cmark{30.8\%}\\
+2,048 bytes, median latency & 13.019 ms & 10.500 ms & 19.3\%\\
+\midrule
+Weights and buffers, one copy & 469.84 MiB & 235.47 MiB & \cmark{49.9\%}\\
+Extra peak allocation, 512 bytes & 13.28 MiB & 10.16 MiB & 23.5\%\\
+\bottomrule
+\end{tabular*}}
+\note{Each median uses 12 CUDA Graph measurements in alternating order after two warm-up pairs. The optimized path ran faster in all 12 pairs at both lengths. The maximum observed logit difference was zero. Four eager pairs measured extra peak allocation above the resident model and inputs.}
+
+At length 512, fusion alone reduced median latency by 6.4\% in one run and 4.1\% in a repeat. The 30.8\% reduction compares forward passes with both changes in place. It excludes setup and weight conversion. The storage comparison counts one model copy. Cached decoding, training and full Qwen inference were outside this test.
+
+\sub{Sequence length and accessible history}
+At position 4,095, the 25-layer C4 model can access at most 777 input positions. Changing every token at indices 0 through 3,318 left the final logits unchanged. The mean loss across all 4,096 positions cannot by itself establish long-range retrieval. \aref{app:proof} derives the bound.
+
+\sub{A separate retrieval experiment}
+Consider the histories \(a,k,x,a,k,y,a\) and \(a,k,y,a,k,x,a\) followed by the same query for \(k\). The two histories contain the same directed adjacent pairs. Any sum of position-independent pair features is identical, yet the latest values are \(y\) and \(x\). A deterministic readout can answer at most one correctly when \(x\ne y\).
+
+A separate 4,560-parameter memory assigns a retention factor to each row. For key component \(k_{ti}\), let \(s_{ti}=\operatorname{sign}(k_{ti})\max(|k_{ti}|-0.12,0)\). The weight retained on write \(t\) through step \(T\) is
+\[
+ w_{ti}=\prod_{r=t+1}^{T}\exp\big(-3(s_{ri})^2\big)=\exp\!\left(-3\textstyle\sum_{r=t+1}^{T}s_{ri}^2\right).
+\]
+At length 4,096, disabling decay at evaluation reduced latest-value accuracy from 99.41\% to 49.12\% across eight seeds. A model that subtracts the embedding of the most frequent token and applies the same decay reached 100\%.
+On 64-event chains, averaging lengths 512 and 4,096, the overwrite control scored 95.66\% and centered memory 93.79\%. These experiments isolate the effect of decay in a separate memory module. They establish no additional gain from centering.
+\evidence{\src{evidence/measurements.json}{Timings}\sep \src{benchmark.py}{Measurement code}\sep \src{PCAR_v0.1c/recency/model.py}{Memory update}\sep \src{PCAR_v0.1c/recency/confirm_summary.csv}{Retrieval}\sep \src{PCAR_v0.1c/recency/confirm_cut.csv}{Decay ablation}}
+
+\pagehead{Discussion}{What the comparisons establish}\label{sec:discussion}
+\sub{What changes when the older value is squared}
+For a fixed \(w\), the product makes the local map in \(u\) steeper, flatter or even decreasing. The older-value square can only shift that map vertically. The five-layer test compares these two restrictions at equal parameter count. Its advantage for \(uw\) survived both stopping rules. Squaring the newer value gave a less decisive timed comparison, and the alternating variant achieved the lowest timed mean.
+
+\sub{An early training effect}
+At 160 updates the 123M-parameter model had seen only 81,920 target bytes per seed, sampled with replacement from 2.60 million bytes. The ten-seed result measures early optimization on this corpus. Reusing the same eight evaluation books across the two implementations adds information about seed variation but little about variation across texts. At 384 updates the interval against uncorrected C4 allows either a gain or a loss. Performance at convergence remains unknown.
+
+\sub{Pruning and architecture selection}
+A decision to prune a trained checkpoint depends on \(F-C\). A decision to include the product in a new training run depends on \(F-B\). In the six-layer study, the mean loss penalty for removing the fitted term was 0.012328 nats per byte. Retraining the control recovered 0.012437. A pruning test alone would have overstated the evidence for retaining the term in a new model.
+
+\sub{Transfer and computation}
+The identity \(A_{ij}=-A_{ji}\) holds for fixed features. Exchanging answer options changes the features themselves. The identity cannot enforce a reversal of the output margin. On the four transfer tasks, the directional readout and LoRA had the same parameter budget but different update costs. Neither stopping rule established an accuracy advantage for the product.
+
+Replay was most reliable at a fixed update count. Nine of ten centered-study configurations reproduced all fixed-step values. Only six of 40 timed runs reached their original update counts (\aref{app:repro}). The inference timings concern a single implementation and device.
+
+\sub{A test on new books}
+A confirmatory study would fix the corpus split, deduplication rule, operators, tuning budget and stopping rules before opening a new test set. Within each seed, all models would see the same windows in the same order, with execution order balanced on an idle GPU. The primary criterion at each claimed budget would be an adjusted upper confidence limit below zero for both product-minus-square and product-minus-uncorrected loss. Pilot estimates of variation across seeds and books would determine power for a prespecified minimum useful reduction.
+
+\sub{Conclusion}
+The clearest gain was 1.69\% lower test NLL against the older-value square in a five-layer decoder. The larger models place limits on that result. A product that a checkpoint relies on can leave little measurable advantage once the other weights are free to adapt.
+\evidence{\srcA{Matched controls}\sep \srcB{Standard and fused experiments}\sep \srcC{Transfer and ablation}\sep \src{PCAR_v0.1c/README.md}{Replay coverage}}
+
+\clearpage
+\renewcommand{\runhead}{Sources}
+\pdfbookmark[1]{References}{refs}
+\begingroup
+\renewcommand{\refname}{\sffamily\color{ink}References}
+\fontsize{10.4}{12.35}\selectfont
+\begin{thebibliography}{99}
+\raggedright\setlength{\itemsep}{7.2pt plus 1pt minus 1pt}\setlength{\parskip}{0pt}
+\bibitem{dauphin}
+Y. N. Dauphin, A. Fan, M. Auli and D. Grangier.
+\href{https://proceedings.mlr.press/v70/dauphin17a.html}{Language modeling with gated convolutional networks}. ICML, PMLR 70, 933--941, 2017.
+\bibitem{xu}
+M. Xu, B. Wang and W. Chen.
+\href{https://proceedings.mlr.press/v267/xu25ac.html}{KV shifting attention enhances language modeling}. ICML, PMLR 267, 69725--69748, 2025.
+\bibitem{clift}
+J. Clift, D. Doryn, D. Murfet and J. Wallbridge.
+\href{https://openreview.net/pdf?id=rkecJ6VFvr}{Logic and the 2-simplicial Transformer}. ICLR, 2020.
+\bibitem{ye}
+T. Ye et al.
+\href{https://arxiv.org/abs/2410.05258}{Differential Transformer}. ICLR, 2025.
+\bibitem{qwen}
+Qwen et al. \href{https://arxiv.org/abs/2412.15115}{Qwen2.5 technical report}. arXiv:2412.15115, 2024.
+\bibitem{hu}
+E. J. Hu et al.
+\href{https://openreview.net/pdf?id=nZeVKeeFYf9}{LoRA: Low-rank adaptation of large language models}. ICLR, 2022.
+\bibitem{guo}
+C. Guo, G. Pleiss, Y. Sun and K. Q. Weinberger.
+\href{https://proceedings.mlr.press/v70/guo17a.html}{On calibration of modern neural networks}. ICML, PMLR 70, 1321--1330, 2017.
+\bibitem{adamw}
+I. Loshchilov and F. Hutter.
+\href{https://openreview.net/pdf?id=Bkg6RiCqY7}{Decoupled weight decay regularization}. ICLR, 2019.
+\bibitem{wino}
+K. Sakaguchi, R. Le Bras, C. Bhagavatula and Y. Choi.
+\href{https://doi.org/10.1609/aaai.v34i05.6399}{WinoGrande: An adversarial Winograd schema challenge at scale}. AAAI, 2020.
+\bibitem{copa}
+M. Roemmele, C. A. Bejan and A. S. Gordon.
+\href{https://vgl.ict.usc.edu/bibtexbrowser.php?bib=ICT.bib&key=roemmele_choice_2011}{Choice of Plausible Alternatives: An evaluation of commonsense causal reasoning}. AAAI Spring Symposium on Logical Formalizations of Commonsense Reasoning, 2011.
+\bibitem{paws}
+Y. Zhang, J. Baldridge and L. He.
+\href{https://aclanthology.org/N19-1131/}{PAWS: Paraphrase adversaries from word scrambling}. NAACL-HLT, 1298--1308, 2019.
+\bibitem{glue}
+A. Wang et al.
+\href{https://openreview.net/pdf?id=rJ4km2R5t7}{GLUE: A multi-task benchmark and analysis platform for natural language understanding}. ICLR, 2019.
+\bibitem{super}
+A. Wang et al.
+\href{https://proceedings.neurips.cc/paper_files/paper/2019/hash/4496bf24afe7fab6f046bf4923da8de6-Abstract.html}{SuperGLUE: A stickier benchmark for general-purpose language understanding systems}. NeurIPS, 2019.
+\bibitem{boolq}
+C. Clark et al. \href{https://aclanthology.org/N19-1300/}{BoolQ: Exploring the surprising difficulty of natural yes/no questions}. NAACL-HLT, 2924--2936, 2019.
+\bibitem{order}
+P. Pezeshkpour and E. Hruschka.
+\href{https://aclanthology.org/2024.findings-naacl.130/}{Large language models sensitivity to the order of options in multiple-choice questions}. Findings of NAACL, 2006--2017, 2024.
+\bibitem{flan}
+H. W. Chung et al.
+\href{https://www.jmlr.org/papers/v25/23-0870.html}{Scaling instruction-finetuned language models}. Journal of Machine Learning Research 25(70), 1--53, 2024.
+\bibitem{nq}
+T. Kwiatkowski et al.
+\href{https://aclanthology.org/Q19-1026/}{Natural Questions: A benchmark for question answering research}. Transactions of the Association for Computational Linguistics 7, 452--466, 2019.
+\bibitem{squad}
+P. Rajpurkar, J. Zhang, K. Lopyrev and P. Liang.
+\href{https://aclanthology.org/D16-1264/}{SQuAD: 100,000+ questions for machine comprehension of text}. EMNLP, 2383--2392, 2016.
+\end{thebibliography}
+\endgroup
+\sub{Data and experimental records}
+The byte corpus comes from \href{https://www.gutenberg.org/}{Project Gutenberg}. Appendix~B identifies the editions and sampling records. Links to experiment files refer to the \href{\repo/tree/\rev}{v0.1.1 revision} of PCAR. Appendix~D describes the limits of the retained logs.
+\evidence{\src{GUIDE.md}{Implementation guide}\sep \src{manifest.json}{Archive manifest}\sep \href{\repo/releases/tag/v0.1.1}{Release and source files}}
+
+\appendix
+\apphead{Algebra and proofs}{Contrasts and directional interactions}\label{app:proof}
+\sub{A criterion for offset invariance (Proposition~\ref{prop:offset})}
+For \(M\in\R^{n\times n}\), the form \(k^\top Mv\) is invariant under \(k\mapsto k+c\one\) and \(v\mapsto v+d\one\) for every \(k,v,c,d\) if and only if \(M\one=M^\top\one=0\).
+\begin{proof}
+The change equals
+\[
+ c\one^\top Mv+d k^\top M\one+cd\one^\top M\one.
+\]
+Zero marginal sums make all three terms vanish. Conversely, set \(d=0,c=1\) and vary \(v\) to obtain \(M^\top\one=0\). Setting \(c=0,d=1\) and varying \(k\) gives \(M\one=0\).
+\end{proof}
+Both matrices in Figure~\ref{fig:matrix} are outer products of zero-sum vectors, proving the proposition. The factors in \eqref{eq:four} have disjoint support. In \eqref{eq:center}, the diagonal of \(ab^\top\) is \((-3,-3,1,1)/9\) and its trace is \(-4/9\). An upstream change can still alter the query gate or the shared mixer.
+
+\sub{Additive pair scores}
+For any \(S_{ij}=a_i+b_j\), the matrix inner product is
+\(\langle M,S\rangle=a^\top M\one+\one^\top M b=0\).
+With \(H=I-\one\one^\top/n\), we have \(HMH=M\), so \(k^\top Mv=(Hk)^\top M(Hv)\). This identity holds at fixed \(M\). Token-level features may still determine \(M\) itself.
+
+\begin{prop}[Strength of the directional signal]
+The matrix in Proposition~\ref{prop:skew} has rank two exactly when the roles are linearly independent. Its squared Frobenius norm is
+\begin{equation}
+ \lVert A\rVert_F^2=2\big(\lVert\phi\rVert^2\lVert\psi\rVert^2-(\phi^\top\psi)^2\big)<2 .
+ \label{eq:norm}
+\end{equation}
+\end{prop}
+\begin{proof}
+Dependent roles give \(A=0\). For independent roles there are two indices with \(\phi_i\psi_j-\psi_i\phi_j\ne0\). The corresponding principal minor has determinant \(A_{ij}^2>0\), and Proposition~\ref{prop:skew} supplies the upper bound on rank. Expanding \(\sum_{ij}(\phi_i\psi_j-\psi_i\phi_j)^2\) gives \eqref{eq:norm}. The stabilizer in \eqref{eq:role} keeps both norms below one.
+\end{proof}
+
+\sub{A related probability coupling}
+For unnormalized roles \(f,g\) from \(p,q\), scores in \([-1,1]\) and \(|\lambda|\le1\), set
+\[
+ P_\lambda=\tfrac12(pq^\top+qp^\top)+\tfrac{\lambda}{8}(fg^\top-gf^\top).
+\]
+Since \(|f_i|\le2p_i\) and \(|g_i|\le2q_i\), the absolute perturbation at \(i,j\) is at most \((p_iq_j+q_ip_j)/2\). Every entry is nonnegative. Both marginals remain \((p+q)/2\) because \(f\) and \(g\) sum to zero. The tested readout uses the normalized signed matrix \(A\), for which this entrywise bound need not hold.
+\sub{A derivative identity for the key variant}
+For \(p_j\propto\exp(q^\top k_j/\sqrt d)\) and fixed \(u_j,k_j\), differentiation yields \(\nabla_q p_j=p_j(k_j-\mu_K)/\sqrt d\). Therefore
+\[
+ \sqrt d\,\frac{\partial \mu_U}{\partial q}
+   = \sum_j p_j(u_j-\mu_U)(k_j-\mu_K)^\top .
+\]
+Its diagonal is the covariance in \eqref{eq:cov} when the second factor is the key. The decoder in Table~\ref{tab:two} uses an earlier value instead. Its covariance generally differs from this derivative.
+\evidence{\srcA{Key variant}\sep \src{pcar_common/qwen.py}{Role normalization}\sep \srcG{checks.py}{Direct computation}\sep \srcC{Directional basis}}
+
+\clearpage\renewcommand{\runhead}{Algebra and proofs}
+\pdfbookmark[2]{Logit scaling and receptive field}{scaleproof}
+{\sty APPENDIX A\quad / \quad CONTINUED\par}
+{\fontsize{20.8}{24}\selectfont\bfseries\color{ink}Bounds for two fixed architectures\par}
+\sub{A global scale on logit differences}
+For item \(i\), let \(z_i^0,z_i^1\) be cut and full logits from the same checkpoint. Write \(d_i=z_i^1-z_i^0\), \(z_i(a)=z_i^0+a d_i\), \(p_i(a)=\softmax(z_i(a))\). Use the same nonnegative averaging weights for every \(a\), summing to one over the evaluation sample. Define
+\[
+ G(a)=\E_i\left[\log\sum_j\exp z_{ij}(a)-z_{i,y_i}(a)\right].
+\]
+\begin{prop}[Two supporting lines]\label{prop:convex}
+Let \(m_0=G'(0)<0\) and \(m_1=G'(1)>0\). Then for all \(a\in\R\),
+\begin{equation}
+ G(a)\ \ge\ G(0)+m_0 a_\times,\qquad
+ a_\times=\frac{G(1)-G(0)-m_1}{m_0-m_1}.
+ \label{eq:lower}
+\end{equation}
+\end{prop}
+\begin{proof}
+Differentiating the finite sums gives
+\[
+ G'(a)=\E_i\!\left[\sum_j p_{ij}(a)d_{ij}-d_{i,y_i}\right],\qquad
+ G''(a)=\E_i\!\left[\operatorname{Var}_{j\sim p_i(a)}(d_{ij})\right]\ge0 .
+\]
+Convexity puts \(G(a)\) above both \(G(0)+m_0a\) and \(G(1)+m_1(a-1)\). The larger of the two lines decreases up to their intersection and increases thereafter. Equating them gives \(a_\times\) and the stated lower bound.
+\end{proof}
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+First six seeds & \(G(0)\) & \(G(1)\) & \(m_0\) & \(m_1\)\\
+\midrule
+Centered correction & 2.270298915 & 2.256473966 & \(-0.029376415\) & \(+0.001315071\)\\
+\bottomrule
+\end{tabular*}}
+The two lines intersect near \(a_\times=0.493297\). Substituting the displayed values in \eqref{eq:lower} and rounding the bound down gives \(G(a)\ge2.2558076\). Thus scaling can save at most \(0.000667\) nats per byte relative to \(G(1)\), leaving the retrained loss of \(2.2542071\) out of reach. The intersection minimizes the envelope. It need not minimize \(G\).
+
+\sub{A limit on the visible prefix}
+Let \(r_j\) be the earliest structurally reachable index at layer \(j\) for the final output. Start at \(r_{25}=4095\). The backward step is
+\[
+ r_{j-1}=
+ \begin{cases}
+ 128\lfloor r_j/128\rfloor,&4\mid j,\\
+ \max(0,r_j-3),&4\nmid j .
+ \end{cases}
+\]
+Each local attention block reaches its left edge. Each four-tap layer reaches three places back. These endpoints are nondecreasing in the output index, so the smallest reachable index determines the next one. Pointwise layers and residuals add no earlier index. The six block steps reach \(3968,3840,3712,3584,3456,3328\). Three more local layers give \(r_0=3319\). Thus at most \(4096-3319=777\) positions are visible at this alignment.
+
+We checked this on CPU with the width-640 model, 25 layers, random weights and seed 2525. Adding 133 modulo 256 to all 3,319 earlier bytes left the last logit vector unchanged. Changing only the last byte altered it. This checks the implementation at one initialization.
+\evidence{\srcG{convex_bounds.csv}{Envelope values}\sep \srcC{Endpoint slopes and perturbation test}\sep \srcG{lm16.py}{Layer schedule}\sep \src{pcar_common/backbone.py}{Four-tap filter}}
+
+\apphead{Experimental specification}{Corpora, window selection and optimization}\label{app:experiments}
+\sub{Byte streams}
+Concatenating the bodies of books 1661, 2701 and 1342 in that order yields \(N=2{,}596{,}726\) training bytes. Two editions of book 1342 have different front and end matter. Their 752,487 body bytes agree. The v0.1a loader checks the historical file digest after reconstructing the edition in memory. For v0.1b, books 11 and 84 served as development data.
+
+{\ts\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Panel & Evaluation books & Seeds in stream order\\
+\midrule
+A, original & 76, 120, 174 & 10529, 10531, 10559, 10567, 10589, 10597\\
+A, matched & 46, 514, 1184 & 10601, 10607, 10613, 10627, 10631, 10639\\
+B, standard & 125, 1952, 203, 236, 4300, 1268, 36, 55 & 15121, 15131, 15137, 15139, 15149, 15161\\
+B, fused & Same eight books & 15263, 15269, 15271, 15277\\
+C, joint & 125, 1952, 203, 236, 4300, 1268 & 16301, 16307, 16319, 16333\\
+C, frozen & 21968, 2801, 2248, 1286, 22381, 2226, 3176, 26998 & 16801, 16811, 16823, 16829\\
+\bottomrule
+\end{tabularx}}
+For sequence length \(T\), draw integer starts in \([0,N-T)\) with NumPy's \texttt{default\_rng(seed)}. Each start selects \(T+1\) bytes. Inputs and labels overlap by \(T-1\) bytes. Evaluation uses evenly spaced starts between zero and the final legal start of each book, inclusive. The counts for each panel appear in \sref{sec:methods}.
+
+\sub{Training offset checksums}
+Each digest covers the complete planned start arrays, including unused suffixes. Write each array as row-major little-endian signed 64-bit integers. Concatenate the raw arrays in the seed order above and compute SHA-256 once per panel.
+
+{\tinyts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Panel & Per seed & SHA-256 of concatenated offsets\\
+\midrule
+A, original & \(2800\times2\) & \texttt{fe950d5f303a003079d7a13678cb66966e605ebb7d65a6133cb091514c2aa4e9}\\
+A, matched & \(4400\times2\) & \texttt{c6fc50e36d5f4ccb1d221a4d1946ac9ac10e3a81fdf39f6615e9a1b9ba5c48de}\\
+B, standard & \(2600\) & \texttt{e9ed0fc72f39a2456c2eee12ef91a4f99ecf4fdb4d6125fd6f6e13b9b6558c9c}\\
+B, fused & \(2600\) & \texttt{3e3ea4667bd72bd834153959bd93bc595c1f4db0b289726a973bb321f57cc017}\\
+C, joint & \(1800\) & \texttt{d440d13392ac0dcf71930b1aa38c5836e83868cb4de065a795a1eb134fbc2db5}\\
+\bottomrule
+\end{tabular*}}
+\note{New aggregate checksums computed from the sampling code. The seed-level hashes match the archived A and joint C records. Both B rows reconstruct planned offsets from the specified generator. The original control trajectories are unavailable.}
+
+\sub{Main optimization settings}
+The five-layer model has width 192, three heads of width 64 and a 768-unit feedforward layer. The 25-layer models use width 640 and ten heads. Both use AdamW \cite{adamw} with \((\beta_1,\beta_2)=(0.9,0.95)\), weight decay \(0.01\), and gradient norm clipping at 2. For update \(t\ge1\), the learning rate is \(\eta\min(t/64,1)\), with \(\eta=0.0014\) in A and \(0.00045\) for the main B and C comparisons.
+
+The joint C run registered 123,163,100 parameters with centering and 123,159,260 without it. For the product, 113 of 640 updates across four seeds exceeded the clipping threshold. The largest observed norm was 14.693. All recorded gradients and losses were finite over this short horizon.
+\evidence{\src{PCAR_v0.1a/inputs.py}{Edition checks}\sep \src{PCAR_v0.1a/evidence.json}{A offsets}\sep \src{PCAR_v0.1b/gpu/trial15.py}{B sampler}\sep \srcG{lm16.jsonl}{C offsets}\sep \srcG{freeze16.py}{Frozen sampler}}
+
+\clearpage\renewcommand{\runhead}{Experimental specification}
+\pdfbookmark[2]{Timers and additional controls}{timers}
+{\sty APPENDIX B\quad / \quad CONTINUED\par}
+{\fontsize{20.8}{24}\selectfont\bfseries\color{ink}Timers and additional controls\par}
+\sub{Stopping rules}
+The five-layer replay stops at archived update counts. The original timer boundaries are unavailable. Reversing execution order within three two-seed blocks limits the effective number of independent runs in Table~\ref{tab:two}.
+
+For B and C, each timed segment starts after device synchronization, before copying the next training input. It ends after synchronization following the final optimizer step in the segment. The loop includes CUDA Graph replay of the forward and backward passes, norm clipping, diagnostic writes and AdamW. It excludes graph preparation, evaluation, snapshot copies and checks between segments. The selected state is the last segment endpoint within the cap.
+
+B normally times 16 updates together, reducing the group to four near the cap and truncating at required checkpoints. Its CUDA follow-up fuses the local forward and backward kernels. C checks every four steps. The 7B branch timer checks every two steps and excludes cached feature extraction and shared training. Inference measurements in Table~\ref{tab:cost} time a separate forward path.
+
+\sub{Full-decoder comparison}
+On books 76, 120 and 174, loss fell from 2.11606 for HA2 to 1.88022 for the product at 768 updates and from 2.01319 to 1.80380 at 2.8 seconds. These reductions of 11.15\% and 10.40\% include changes in access to past values. Intervals adjusted over 20 contrasts were \([-0.26947,-0.19847]\) and \([-0.24510,-0.17614]\) for the two differences in NLL.
+
+\sub{Larger model at later checkpoints}
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Six original B seeds & NLL, 384 steps & Seconds for 384 & NLL, 11.2 s & Steps in 11.2 s\\
+\midrule
+Compressed v14 & 2.086318 & 17.81 & 2.212176 & 261.3\\
+Short convolution, global attention & 1.949516 & 19.78 & 2.077716 & 236.7\\
+C4, no correction & 1.951428 & 20.86 & 2.079588 & 226.7\\
+C4, square & 1.951962 & 20.29 & 2.082380 & 232.7\\
+C4, product & 1.947935 & 21.22 & 2.076056 & 223.3\\
+\bottomrule
+\end{tabular*}}
+At 384 updates, C4 with the product beat uncorrected C4 in four of six seeds. The mean difference was \(-0.00349\) with a 95\% interval of \([-0.01243,+0.00366]\). At 11.2 seconds, the corresponding figures were three of six and \(-0.00353\) \([-0.04116,+0.03437]\). At 6.4 seconds in the separate fused study, the product lost to the square by 0.029705, averaging 141 versus 151 updates.
+
+The reduction from compressed v14 to C4 with the product was 6.63\% at 384 updates. Moving first to uncorrected C4 accounts for 97.5\% of that gap. Active parameters increased from 103,448,320 to 123,161,600. The estimated matrix multiply-accumulate count per byte rose by 19.5\%. This proxy omits pointwise operations, masking overhead and memory traffic.
+\sub{Multiplicity at 160 updates}
+Resampling for Table~\ref{tab:early} kept six standard and four fused seeds with the same eight-book draw. The reported Holm-adjusted sign-flip \(p\)-values were 0.00977, 0.01758 and 0.00977 in table order. The adjustment covers five controls at 160 updates. It excludes the earlier architecture and checkpoint search.
+\evidence{\srcA{HA2 intervals}\sep \src{PCAR_v0.1b/results.csv}{Later means}\sep \srcB{Cost and uncertainty}\sep \srcG{lm16.py}{C timer}\sep \srcG{head16.py}{7B timer}}
+
+\apphead{Secondary tasks}{Fitting a frozen readout}\label{app:transfer}
+\sub{Local corrections with fixed byte features}
+For each seed we trained the byte model for 160 updates with the branch disabled. Its weights then remained fixed. Each active branch started with 3,840 zero gains and trained on the same 64 subsequent batches at learning rate 0.015. The reference received no further updates. Disabling each fitted branch recovered its loss.
+
+{\ts\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Frozen C4 & Test NLL & Additional seconds & Median forward time, 4,096 bytes\\
+\midrule
+Reference & 2.196093 & 0.000 & 25.823 ms\\
+Disjoint product & 2.193323 & 1.061 & 29.264 ms\\
+Centered product & 2.191006 & 1.044 & 28.240 ms\\
+Difference of squares & 2.190368 & 1.139 & 28.342 ms\\
+Sum of squares & 2.182280 & 1.122 & 29.901 ms\\
+\bottomrule
+\end{tabular*}}
+Write \(P=(u+w)^2/4\) and \(M=(u-w)^2/4\). Then \(uw=P-M\) and \((u^2+w^2)/2=P+M\). A single gain restricts the coefficients to \((g,-g)\) or \((g,g)\). Product minus sum of squares was \(+0.008726\) nats per byte (95\% interval \([+0.006210,+0.011162]\)). Each contrast already combines four positions.
+
+\sub{Last-query features at 7B}
+The Qwen readout uses four key-value groups, seven query heads per group and 128 channels per head. Let \(\widehat v=v/\sqrt{\max(10^{-8},\operatorname{mean}_c v_c^2)}\), and similarly for \(k\). Over valid prefix indices only, subtract the mean, divide by the square root of the population variance plus \(10^{-4}\), and clip to \([-4,4]\). Denote this map by \(S\). For token \(i\), let \(r_i\) be its document frequency divided by 1,024 training presentations. The roles in \eqref{eq:role} use
+\begin{align}
+ e_i&=q^\top k_i/\sqrt{128},&
+ p&=\softmax\big(S(e)+2\log\max(1-r,10^{-3})\big),\\
+ h&=\tanh S(\widehat K s),&
+ U&=\phi^\top\widehat V,\qquad W=\psi^\top\widehat V.
+\end{align}
+Roll the query heads by one within each group to obtain the neighbor. With \(c-1\) taken modulo 128 and \(b\) indexing heads, the added margin is
+\begin{equation}
+ D_{bc}=\frac{U_{bc}W_{b,c-1}-W_{bc}U_{b,c-1}}{\sqrt{2}},\qquad
+ \delta=\frac{1}{\sqrt{3584}}\sum_{b,c}\tanh(w_{bc})D_{bc}.
+\end{equation}
+The learned directions and output coefficients each contain 3,584 entries. The shared readout already includes a local product. The FP32 comparison with direct pair enumeration gave maximum absolute error \(2.39\times10^{-6}\) and relative gradient error \(3.84\times10^{-7}\).
+\sub{How much of the correction lowers binary log loss?}
+For shared margin \(z_0\), write \(J(a)=\E[\ell(z_0+a\delta,y)]\) with binary loss \(\ell\) defined below. For the logistic sigmoid \(\sigma\), \(m=J'(0)=\E[(\sigma(z_0)-y)\delta]\) and \(J''(a)=\E[\sigma'(z_0+a\delta)\delta^2]\le\E[\delta^2]/4\). Taylor's theorem gives
+\(J(a)-J(0)\le am+a^2\E[\delta^2]/8\).
+For \(m<0\), the right side is negative on \(0<a<-8m/\E[\delta^2]\). At 96 steps, \(m=-0.00049313\) and \(\E[\delta^2]=0.00787886\), so \(0<a<0.5007\) suffices. At \(a=1\) NLL rose by \(0.000036\). This diagnostic uses the evaluation labels.
+
+\evidence{\srcG{freeze16.jsonl}{Frozen scores}\sep \srcG{freeze16_diff.csv}{Intervals}\sep \srcG{head16_scores.csv}{Margin statistics}\sep \src{pcar_common/qwen.py}{Features}\sep \srcG{head16.py}{Training}\sep \srcG{checks.py}{Numerical checks}}
+
+\clearpage\renewcommand{\runhead}{Secondary tasks}
+\pdfbookmark[2]{Order and transfer}{taskdetails}
+{\sty APPENDIX C\quad / \quad CONTINUED\par}
+{\fontsize{20.8}{24}\selectfont\bfseries\color{ink}Option order and transfer\par}
+\sub{Sampling, fitting and scoring}
+WinoGrande and COPA supplied 256 training and 64 development items each \cite{wino,copa}. For PAWS-Wiki, QNLI, MRPC and BoolQ \cite{paws,glue,super,boolq}, we used the first 128 eligible validation items after duplicate and length filtering. Prompts were limited to 128 tokens. The pretrained model's exposure to these items is unknown.
+
+With margin \(z=\operatorname{logit}(B)-\operatorname{logit}(A)\), binary label \(y\) and cross-entropy \(\ell(z,y)=\log(1+e^z)-yz\), let \(z_0\) be the shared readout. The branch fits \(z=z_0+\delta\). Define \(e_i=(\delta_{i,AB}+\delta_{i,BA})/2\), and let \(L_g\) average losses in source \(g\). The main objective is
+\[
+ \overline\ell(z)+0.3\,\overline{e_i^2}
+   +0.6\max\!\left(0,\max_g\{L_g(z)-L_g(z_0)\}\right).
+\]
+The penalties discourage a shift common to both option orders and a loss increase in either training source. Each update used 16 questions per source in both orders. A pilot selected a learning rate of 0.004 for both the directional and LoRA branches. Seeds were 16417, 16421, 16427 and 16433.
+
+Option order can affect a model's choice \cite{order}. We scored orders separately, gave ties half credit and averaged within question. For Table~\ref{tab:qwen} we drew 5,000 paired bootstrap samples over seeds and questions within each fixed task. Shared passages can induce dependence. At 0.45 seconds the product averaged 122.5 updates and LoRA 55. Fitting the shared readout took another 0.686 seconds on average.
+
+For each task and initial order, a separate offline policy queried the 12 smallest absolute margins again in reverse order. It used half the difference between initial and reversed margins, averaging 1.09375 queries per item. At 96 steps the product gained 1.44 percentage points over its own single-query score. With equal query budgets it led LoRA by 0.269 points (95\% interval \([-0.146,+0.781]\), 8,000 paired draws with routing fixed).
+
+\sub{Why ranking can improve while joint accuracy falls}
+For two sentences with opposite answers and margins \(m_1,m_2\), let \(s=2y_1-1\), \(c=(m_1+m_2)/2\) and \(a=s(m_1-m_2)/2\). Their signed correct margins are \(a+sc\) and \(a-sc\). With no ties, correct ranking requires \(a>0\). Both predictions are correct exactly when \(a>|c|\).
+
+A separate FLAN-T5-base readout \cite{flan} used 128 held-out WinoGrande pairs differing by one word. Relative to the temperature-scaled baseline, the full correction raised ranking accuracy from 78.91\% to 79.62\% and lowered joint accuracy from 48.44\% to 40.69\%. The joint difference was \(-7.75\) points \([-12.83,-2.93]\).
+
+With greedy generation, exact match stayed at 5.625\% on 160 NQ-Open items and 84.375\% on 64 SQuAD items from seven article titles \cite{nq,squad}.
+\sub{Separate memory evaluation}
+The eight-seed test in \sref{sec:cost} used 512 paired chains at each length for its primary endpoint. Latest-value retrieval at 4,096 was an auxiliary test on 128 pairs. Across both lengths, all three Holm-adjusted sign-flip tests for centered memory against other updates gave \(p=0.9375\).
+\evidence{\srcG{analysis_plan.json}{Qwen plan}\sep \srcG{policy.py}{Routing}\sep \srcG{head16_policy.csv}{Intervals}\sep \src{PCAR_v0.1c/semantic/winogrande_fresh.csv}{Minimal pairs}\sep \srcC{FLAN}\sep \src{PCAR_v0.1c/recency/confirm.py}{Memory plan}}
+
+\apphead{Reproducibility}{What the release can verify}\label{app:repro}
+\sub{Versioned inputs}
+This report uses \href{\repo/releases/tag/v0.1.1}{PCAR v0.1.1}, file \texttt{PCAR\_v0.1abc.zip}. The archive SHA-256 and the repository revision used by the source links are given below.
+
+{\tinyts\begin{tabular}{@{}ll@{}}
+Archive & \texttt{3c31a1dc63a8a9a4cf199e26f39801d9832e5fd5e398a1ea514b712a988cc8f1}\\
+Commit & \texttt{\rev}\\
+Qwen revision & \texttt{a09a35458c702b33eeacc393d103063234e8bc28}
+\end{tabular}\par}
+\sub{Checks performed for this report}
+The CPU checks used Python 3.12, PyTorch 2.8.0+cpu, NumPy 2.3.5 and SciPy 1.17.0. All 147 files in the manifest matched. We checked causal history, gradients, direct and factored operators, and the prefix bound in \aref{app:proof}. We repeated all 60 CPU runs of the separate memory experiment. The five tables matched all 192 archived rows at an absolute or relative tolerance of \(10^{-10}\). We did not retrain GPU models or measure GPU speed for this report.
+
+We recomputed the five-layer product means from the window scores, pooled the v0.1b group means and regenerated the joint and frozen v0.1c intervals from paired book scores. We decoded the stored binary margins for Table~\ref{tab:qwen} and checked both query policies. Table~\ref{tab:cost} uses the ratio of the two medians from the repeat measurements.
+
+Run these commands separately from the extracted \texttt{PCAR} directory. The first runs the default checks. The second adds 60 CPU memory runs. The last requires CUDA. The \src{GUIDE.md}{guide} specifies software and data dependencies.
+\begin{quote}\small\ttfamily
+python -B check\_release.py\\
+python -B check\_release.py -{}-recency\\
+python -B benchmark.py -{}-paths -{}-device cuda -{}-studies c -{}-samples 12
+\end{quote}
+\sub{Historical replay coverage}
+\lead{Five layers.}The archived GPU replay used an RTX 4090 Laptop and PyTorch 2.7.1+cu126. For the product it recovered 1,440 recorded window losses to within \(5\times10^{-7}\). Table~\ref{tab:two} uses the original report for the square and the adjusted intervals. Replaying the same update count leaves the elapsed-time ranking unverified.
+
+\lead{C4.}At 160 steps, the six-seed v0.1b product replay matched the mean of 2.199975743750. At 384 steps it reached 1.947892435764, lower by 0.000042395139. The original control logs needed to reconstruct the paired intervals and wins in Table~\ref{tab:early} are unavailable. Figure~\ref{fig:decomp} uses the published six-layer contrasts.
+
+\lead{Centered C4.}Under PyTorch 2.9.1+cu128, nine configurations matched all 120 fixed-step values each, including the centered and uncorrected models. The global-attention control accounted for all 120 discrepancies, with maximum absolute difference 0.00242329. At 4.8 seconds, mean updates changed from 115.4 to 107.2. Only six runs matched their original count.
+
+\lead{Transfer.}Matching the original batch sizes and padding recovered 232 archived Qwen evaluation margins on a subset of inputs. The FLAN replay matched 80 fixed-step multiple-choice rows apart from elapsed time. Under a time limit, update counts changed in 72 of 80 rows.
+\evidence{\src{check_release.py}{CPU checks}\sep \src{PCAR_v0.1a/README.md}{Five layers}\sep \src{PCAR_v0.1b/README.md}{C4 replay}\sep \src{PCAR_v0.1c/README.md}{Transfer and repeatability}}
+\end{document}
