@@ -1,35 +1,48 @@
 # PCAR
 
-Path-Conditioned Attention Reconciliation (PCAR) is a set of PyTorch experiments on a question about causal attention. When a model reads two earlier tokens, does their interaction improve the next prediction beyond what it can learn from each token separately?
+Path-Conditioned Attention Reconciliation (PCAR) models interactions between token positions in a causal language model. The three PyTorch studies compare two ways to measure its effect. One disables the interaction after training. The other trains a separate model without it, using the same input sequences and training budget.
 
-The three studies below vary how a model constructs and uses that interaction. You can switch off a correction while holding the weights fixed, compare separately trained controls, and check what changes when the training budget is measured in seconds.
+[Quick start](#quick-start) · [Experiments](#three-experiments) · [Results](#training-budget-and-test-loss) · [Release v0.1.0](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.0) · [Study guide](GUIDE.md)
 
-[Release v0.1.0](https://github.com/ReviveCoding/PCAR/releases/tag/v0.1.0) · [한국어 연구 및 실행 안내](README_KO.md) · [Measurement records](evidence/measurements.json)
+## Training budget and test loss
 
-## Choose an experiment
+For the 25-layer byte model in [v0.1c](PCAR_v0.1c/Research.md), the ranking depended on the training budget. The centered interaction reduced mean test loss by 0.00166 nats per byte at 160 updates. With 4.8 seconds of training, it increased mean loss by 0.02548.
 
-| Study | What changes | Start here |
-| --- | --- | --- |
-| v0.1a | A fixed product of two previous value vectors augments the local value. The middle layer can read two slots from each completed block. | [Decoder](PCAR_v0.1a/pcar.py) · [Study notes](PCAR_v0.1a/Research_KO.md) |
-| v0.1b | A four-position mixer adds a key–value interaction. Paired differences, sums of squares, and a disabled correction provide controls. | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Experiments](PCAR_v0.1b/README_KO.md) |
-| v0.1c | A query gates a centered interaction. Separate experiments test order-sensitive retrieval and final-query corrections on a frozen language model. | [Residual modules](PCAR_v0.1c/pcar.py) · [Experiments](PCAR_v0.1c/README_KO.md) |
+| Training budget | Centered | No correction | Seeds favoring centered |
+| --- | ---: | ---: | ---: |
+| 160 updates | 2.18635 | 2.18801 | 3 of 4 |
+| 4.8 seconds | 2.33936 | 2.31388 | 2 of 4 |
 
-The letters identify research variants. The GitHub tag covers all three. The shared [backbone](pcar_common/backbone.py) preserves the layer definitions and initialization used in the studies.
+The scores are mean negative log-likelihood (NLL) across six held-out books and four seeds. Lower is better. Within each seed, both models drew from the same ordered list of training windows.
 
-## Run a CPU check
+![Change in NLL by seed. The mean difference was −0.00166 at 160 updates and +0.02548 at 4.8 seconds.](docs/budget-comparison.svg)
 
-From the repository root, use a Python 3.12 environment. The CPU checks were tested with PyTorch 2.8.0, NumPy 2.3.5 and SciPy 1.17.0.
+Seed `16319` accounts for most of the timed difference. In 4.8 seconds the centered model completed 64 updates and the control completed 88. The NLL gap for that seed was +0.11216. GPU load varied across runs, which limits comparisons of training speed.
+
+Disabling the correction in the trained model at 160 updates increased NLL for all four seeds, by 0.00563 on average. Training the control from scratch reduced that gap to 0.00166. The [paired 95% interval](PCAR_v0.1c/Research.md#31-rankings-change-with-scale) for centered minus control was [−0.006355, +0.002892].
+
+[Per-seed logs](PCAR_v0.1c/gpu/lm16.jsonl) · [Aggregate scores](PCAR_v0.1c/gpu/lm16_scores.csv) · [Analysis code](PCAR_v0.1c/gpu/analyze.py)
+
+## Quick start
+
+Use Python 3.12 in a fresh environment. From the repository root, install the versions used for the CPU checks.
 
 ```bash
 python -m pip install torch==2.8.0 numpy==2.3.5 scipy==1.17.0
 python -B check_release.py
 ```
 
-The check verifies the release manifest, exercises the model APIs and gradients, and recomputes tables from the archived runs. It runs offline once the dependencies are installed. A successful run ends with `Verification complete. No GPU training performed.`
+The check runs offline after installation. It verifies the file hashes, exercises the model APIs and gradients, and recomputes tables from archived runs. A successful run ends with `Verification complete. No GPU training performed.`
 
-## Isolate one interaction
+### Disable the interaction at inference
 
-This example runs both paths on the same randomly initialized model and the same bytes. It measures a change in logits. To measure prediction quality, use held-out examples and the controls in the study reports.
+In v0.1b, the interaction at position $t$ multiplies a change in keys by a change in values. For each channel, the learned gain $\gamma$ scales the result.
+
+```math
+r_t = \frac{\gamma}{4} \odot (k_t-k_{t-2}) \odot (v_{t-1}-v_{t-3}), \qquad t \geq 3
+```
+
+The [implementation](PCAR_v0.1b/gpu/select15.py) computes this product as a difference of squares. The first three positions receive zero correction. Pass `intervention="none"` to disable the term while keeping the model weights and input fixed.
 
 ```python
 import torch
@@ -48,25 +61,28 @@ print(full.shape)  # torch.Size([1, 24, 256])
 print((full - off).abs().mean().item())
 ```
 
-## Why the budget matters
+This example measures the change in logits at random initialization. The experiments below measure loss on held-out targets.
 
-In the [25-layer byte model experiment](PCAR_v0.1c/gpu/lm16_scores.csv), the ranking changed with the budget. Each entry is mean negative log-likelihood across four seeds. Lower is better.
+## Three experiments
 
-| Training budget | Centered correction | No correction |
-| --- | ---: | ---: |
-| 160 optimizer updates | 2.18635 | 2.18801 |
-| 4.8 seconds | 2.33936 | 2.31388 |
+| Study | Comparison | Code and results |
+| --- | --- | --- |
+| [v0.1a](PCAR_v0.1a/README.md) | A product of the two previous values, a square and a mean in a decoder with two memory slots per block. | [Decoder](PCAR_v0.1a/pcar.py) · [Results](PCAR_v0.1a/Research.md) |
+| [v0.1b](PCAR_v0.1b/README.md) | A key–value product, a sum of squares and a control trained without the interaction. | [Byte model and Qwen readouts](PCAR_v0.1b/pcar.py) · [Results](PCAR_v0.1b/results.csv) |
+| [v0.1c](PCAR_v0.1c/README.md) | A query-gated interaction under two training budgets. A separate memory experiment measures retrieval of the latest value with and without decay. | [Residual modules](PCAR_v0.1c/pcar.py) · [Retrieval scores](PCAR_v0.1c/recency/confirm_summary.csv) |
 
-The small advantage at 160 updates reversed under the time limit. In a separate [frozen-backbone comparison](PCAR_v0.1c/gpu/freeze16_scores.csv), the sum-of-squares control also outperformed the centered correction. The [Qwen evaluations](PCAR_v0.1c/Research_KO.md) use a frozen Qwen2.5-7B-Instruct model and binary readouts. These experiments do not establish a general improvement in semantic reasoning.
+All three byte models use the same [backbone implementation](pcar_common/backbone.py).
+
+With the [byte model frozen](PCAR_v0.1c/gpu/freeze16_scores.csv), the sum-of-squares control had lower NLL than the centered interaction. On four new binary tasks with [frozen Qwen2.5-7B-Instruct](PCAR_v0.1c/Research.md#primary-results), the directional interaction reached 80.005% accuracy after 96 updates, compared with 80.322% for LoRA and 80.713% for temperature scaling.
 
 ## Reproduce and benchmark
 
-| Command | Scope |
+| Command | What it checks |
 | --- | --- |
-| `python -B check_release.py --recency` | Repeat the 60 CPU training runs for the recency experiments and compare the output tables. |
-| `python -B benchmark.py --paths --device cpu --samples 6` | Compare CPU inference options on identical inputs. |
-| `python -B benchmark.py --paths --device cuda --samples 10` | Compare CUDA execution paths, including fused kernels and BF16 inference copies. Requires a compatible GPU, CUDA 12 and NVRTC. |
+| `python -B check_release.py --recency` | Repeat 60 CPU training runs and compare five retrieval tables with the archived results. |
+| `python -B benchmark.py --paths --device cpu --samples 6` | Compare CPU inference paths on identical inputs. |
+| `python -B benchmark.py --paths --device cuda --samples 10` | Measure GPU latency, peak temporary allocations and numerical differences. Fused paths require a compatible GPU, CUDA 12 and NVRTC. |
 
-Use the default numerical paths for historical comparisons. Some optional paths change rounding or trade latency for memory. The [measurement notes](README_KO.md) distinguish model storage, peak temporary allocation, process memory and timing. Timings depend on the device and competing workloads.
+Use the default execution paths to reproduce the original studies. Some optional kernels change rounding or trade speed for memory. The [benchmark records](evidence/measurements.json) and [measurement guide](GUIDE.md) distinguish weight storage, temporary CUDA allocations and process memory.
 
-The [release archive](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.0/PCAR_v0.1abc.zip) contains the 148 verified study files under `PCAR/`. The repository adds this English guide and Git configuration. Raw corpora, local input caches and third-party model weights are external. For runs that require them, follow the study-specific instructions for [a](PCAR_v0.1a/README.md), [b](PCAR_v0.1b/README_KO.md) or [c](PCAR_v0.1c/README_KO.md). Keep the three study directories and `pcar_common` together.
+The [research archive](https://github.com/ReviveCoding/PCAR/releases/download/v0.1.0/PCAR_v0.1abc.zip) contains 148 study files under `PCAR/`. Keep the three study directories beside `pcar_common`. The repository also includes this README, the figure and two Git configuration files. Each study README lists the external datasets and model weights needed for training.

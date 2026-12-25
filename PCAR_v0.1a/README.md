@@ -1,53 +1,58 @@
 # PCAR v0.1a
 
-상위 폴더의 pcar_common을 함께 유지한다. 아래 명령은 이 버전의 폴더에서 실행한다.
+[Research report](Research.md) · [Study guide](../GUIDE.md)
 
-원래 PCAR v10 V의 고정 관계 보정 방식만 남겼다. 원본 실험명은 `p112b_skey`이며 참조 구현의 `variant='values'`에 해당한다. 토큰별로 직전 두 원본 값 벡터를 사용한다.
+The decoder combines the two preceding value vectors before local attention. The archived runs call this variant `p112b_skey` (PCAR v10 V). The [decoder](pcar.py) calls `fixed_values` directly.
 
-```text
-w[t] = v[t-1] + v[t-1] ⊙ v[t-2]
+```math
+w_t = v_{t-1} + v_{t-1} \odot v_{t-2}.
 ```
 
-문서 시작 전 벡터는 0이다. 블록 경계에서는 이력을 이어 간다. 길이 32인 블록 안의 인과적 어텐션만 w를 사용한다. 원격 경로는 직전 블록 끝의 원본 K와 V 두 쌍을 사용하며, 가운데 층에서는 이전 모든 블록을 참조한다. 블록 안에서 0부터 센 위치가 j이면 원격 가중치는 1/(2+j)이다. 첫 블록에서는 로컬 경로만 사용한다. 가운데 층 때문에 긴 문맥에서 전체 모델의 계산량이 선형으로 유지되지는 않는다.
+Values before the start of a document are zero. History carries across block boundaries. Only causal attention within a 32-token block uses $w_t$. The remote path reads the last two unmodified key and value pairs from the preceding block. The middle layer reads those pairs from all earlier blocks. At zero-based position j within a block, the remote weight is 1/(2+j). The first block uses only the local path. The middle layer makes the full model superlinear in context length.
 
-## 실행
+## Setup and training
 
-Python 3.10 이상에서 이 폴더로 이동해 실행한다. 테스트는 외부 데이터가 필요 없다.
+Run the offline tests in this directory with Python 3.10 or later. The shared `pcar_common` package must be one directory above it.
 
 ```sh
 python -m pip install -r requirements.txt
+```
+
+Training requires the [source texts](#verify-source-texts) listed below. Each command writes a checkpoint for one seed.
+
+```sh
 python -B test.py
 python -B train.py --suite short --seed 10529 --steps 768 --out short.pt
 python -B train.py --suite long --seed 10601 --steps 1536 --out long.pt
 ```
 
-기본 입력 폴더는 `../inputs`이며 `PCAR_INPUTS` 환경 변수 또는 `--books`로 변경한다. Project Gutenberg의 원본 텍스트를 `book1661.bin` 형식으로 두어야 한다. 원본 주소 형식은 `https://www.gutenberg.org/cache/epub/{id}/pg{id}.txt`이다. 기존 입력의 SHA-256은 evidence.json에 보존했다. 1342번은 입력 시에만 원래 판본으로 복원한다. 공용 파일을 덮어쓰지 않는다.
+The default input directory is `../inputs`. Override it with `PCAR_INPUTS` or `--books`. Save the original Project Gutenberg texts as `book1661.bin` and so on. The URL pattern is `https://www.gutenberg.org/cache/epub/{id}/pg{id}.txt`. The original SHA-256 digests are in `evidence.json`. The loader reconstructs the original edition of book 1342 in memory and leaves the shared file unchanged.
 
-## 원문 검증
+## Verify source texts
 
-Project Gutenberg의 1342번 텍스트가 다시 발행되면서 제목부에 HTML용 ISBN 행이 추가됐고, 본문 뒤 표준 안내문 세 곳이 바뀌었다. 공용 판본은 772,479바이트, 기존 실험 판본은 772,386바이트다. 공용 파일의 SHA-256을 먼저 확인한 후, 제목부의 ISBN 행만 제거하고 같은 시기에 사용한 1661번 원문의 검증된 공통 안내문을 적용한다. 제목을 포함한 경계 행은 1342번에서 유지한다. 이 절차를 거치면 원래 전체 파일 SHA-256과 정확히 일치한다. 원래 판본을 직접 제공하면 복원 과정은 생략한다. 알려지지 않은 입력은 거부한다.
+A reissue of Project Gutenberg book 1342 added an HTML ISBN line to the header and changed three parts of the standard footer. The shared edition has 772,479 bytes and the experimental edition has 772,386. After verifying the shared file's SHA-256, the loader removes only the ISBN line and restores the common footer from a verified contemporary copy of book 1661. It keeps the boundary lines containing the title from book 1342. The resulting file matches the original full-file SHA-256 exactly. Providing the original edition skips restoration. The loader rejects unknown editions.
 
-| 검증 대상 | SHA-256 |
+| Verified input | SHA-256 |
 | --- | --- |
-| 1342 공용 파일 | db9ada266958b1876bb95abedc2e9531813daafcb2ff9c6cf1218d1bfe856883 |
-| 1342 원래 실험 파일 | 3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75 |
-| 두 파일의 학습 본문 752,487바이트 | 43d21a8bff4828ff7bf966f928187b6885a0ed50abd16433bc41d7d73740021c |
+| Book 1342, shared copy | db9ada266958b1876bb95abedc2e9531813daafcb2ff9c6cf1218d1bfe856883 |
+| Book 1342, original experiment | 3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75 |
+| Training body shared by both copies, 752,487 bytes | 43d21a8bff4828ff7bf966f928187b6885a0ed50abd16433bc41d7d73740021c |
 
-실제 실험에는 각 책의 시작 표식 다음 줄에서 끝 표식 직전까지의 바이트만 쓰인다. 입력 9개와 시드별 학습 구간을 확인하려면 아래 첫 명령을 쓴다. 이어지는 두 명령은 기존 고정 횟수와 과거 시간 제한에서 멈췄던 학습 횟수까지 CUDA Graph로 다시 학습한 뒤 각 평가 구간을 대조한다. 시간 제한 자체와 처리량을 측정하는 검사가 아니다. 시험 환경은 Windows, RTX 4090 Laptop, PyTorch 2.7.1+cu126이다. 원래 로그의 소수점 6자리 정밀도를 고려해 구간별 NLL 절대 오차 허용치는 0.000001로 둔다.
+Training uses the bytes from the line after the start marker to just before the end marker. The first command verifies all nine inputs and the sampled training windows for each seed. The next two commands retrain with CUDA Graphs to the original fixed update counts and to the counts reached under the historical time limits. They compare each evaluation window. They do not measure timed throughput. The test environment was Windows, RTX 4090 Laptop and PyTorch 2.7.1+cu126. The absolute NLL tolerance per window is 0.000001 because the original logs used six decimal places.
 
-~~~sh
+```sh
 python -B inputs.py
 python -B replay.py ../replay_a.jsonl
 python -B score.py ../replay_a.jsonl
-~~~
+```
 
-| 용도 | 책 번호 |
+| Purpose | Book IDs |
 | --- | --- |
-| 공통 학습 | 1661, 2701, 1342 |
-| short 평가 | 76, 120, 174 |
-| long 평가 | 46, 514, 1184 |
+| Shared training | 1661, 2701, 1342 |
+| Short evaluation | 76, 120, 174 |
+| Long evaluation | 46, 514, 1184 |
 
-평가용 책이 없다면 `--skip-eval`로 학습만 실행한다. 모델의 기본 폭은 192, 깊이는 5, 헤드 수는 3이다. 바이트 256개를 한 시퀀스로 사용하며 배치당 시퀀스 2개를 학습한다. AdamW의 최대 학습률은 0.0014, 워밍업은 64스텝, 기울기 노름 상한은 2이다.
+Use `--skip-eval` for training without the evaluation books. The default model has width 192, five layers and three heads. Each batch contains two sequences of 256 bytes. AdamW uses a peak learning rate of 0.0014, a 64-step warmup and a gradient norm limit of 2.
 
 ```python
 import torch
@@ -60,31 +65,31 @@ next_byte = decoder.logits.argmax(-1)
 following_logits = decoder.step(next_byte)
 ```
 
-각 행에 패딩 없는 문서 하나를 사용하고 새 문서에서는 Decoder를 새로 만든다. 기존 체크포인트를 이식할 때는 각 층에서 사용하지 않던 g와 mix만 제외한다. 학습 파라미터 수는 2,265,306개에서 2,265,216개로 줄었다.
+Supply one unpadded document per row and start a fresh `Decoder` for each document. When importing old checkpoints, omit only the unused g and mix parameters in each layer. The parameter count fell from 2,265,306 to 2,265,216.
 
-## 보존한 측정값
+## Archived measurements
 
-`evidence.json`에는 원본 실험의 입력과 코드 및 로그 해시, 난수 시드와 구간 선택 해시, 평가 구간별 음의 로그우도를 담았다. 아래 수치는 실험별 시드 6개, 책 3권, 책당 16개 구간의 평균이다. 단위는 바이트당 nat이며 낮을수록 좋다.
+`evidence.json` records hashes of the inputs, code, logs and sampled windows, the random seeds and the negative log-likelihood for each evaluation window. Each result averages six seeds, three books and 16 windows per book. Lower values in nats per byte are better.
 
-| 실험 | 768스텝 | 1,536스텝 | 원본 시간 제한 | 시간 제한 내 마지막 측정 |
+| Study | 768 steps | 1,536 steps | Original time limit | Last measurement within limit |
 | --- | ---: | ---: | ---: | ---: |
-| short | 1.880220 | 해당 없음 | 2.8초 | 1.803799 |
-| long | 2.011921 | 1.886849 | 4.4초 | 1.883684 |
+| short | 1.880220 | N/A | 2.8 s | 1.803799 |
+| long | 2.011921 | 1.886849 | 4.4 s | 1.883684 |
 
-두 실험의 평가 도서가 다르다. 시간 제한 결과는 RTX 4090 Laptop GPU, PyTorch 2.7.1+cu126, CUDA Graph를 사용한 과거 측정이다. 이 배포본은 고정 스텝 학습을 제공하며 시간 제한 실험을 재현하지 않는다. CPU는 FP32, CUDA는 BF16 혼합 정밀도로 실행한다. 이 수치만으로 일반 의미 추론 능력이나 다른 모델에 대한 우위를 판단할 수 없다.
+The timed measurements came from earlier CUDA Graph runs on an RTX 4090 Laptop GPU with PyTorch 2.7.1+cu126. This release provides fixed-step training only. CPU runs use FP32 and CUDA runs use BF16 mixed precision. The two rows report next-byte prediction on different sets of books.
 
-정리 시 CPU에서 원본과 동일한 시드 10529로 길이 1, 31, 32, 33, 64, 65, 101, 256의 출력과 길이 101의 공통 파라미터 기울기를 대조했다. 두 최대 절대 오차 모두 0이었다. 동봉 테스트는 값 변환과 이력, 인과성과 증분 추론, 합성 입력의 두 스텝 학습, 보존된 결과의 재집계를 확인한다.
+We compared the shared implementation with the original decoder on CPU at lengths 1, 31, 32, 33, 64, 65, 101 and 256 with seed 10529. We also compared gradients of shared parameters at length 101. Both maximum absolute errors were zero. The bundled tests cover value transformations, history, causality, incremental inference, two training steps on synthetic inputs and aggregation of the archived results.
 
-## 재현 검증 결과
+## Reproduction results
 
-2026년 12월 24일에 원문 9개를 검증하고 각 시드의 난수 위치 86,400개를 모두 원래 해시와 대조했다. 헤더, 본문, 안내문, 참조 파일을 각각 바꾼 4건은 모두 거부했다. 이후 RTX 4090 Laptop에서 PyTorch 2.7.1+cu126과 NumPy 2.2.6으로 각 실험을 6개 시드씩 처음부터 다시 학습했다. 구간별 NLL 1,440개의 최대 절대 오차는 4.999×10⁻⁷ 미만이었다. 원본의 소수 6자리 반올림 범위 안이다.
+On December 24, 2026, we verified the nine source texts and checked all 86,400 sampled positions against the original seed-specific hashes. The loader rejected four changes to the header, body, footer and reference file. We then retrained each study from scratch with six seeds on an RTX 4090 Laptop, PyTorch 2.7.1+cu126 and NumPy 2.2.6. The maximum absolute error across 1,440 window NLLs was below 4.999 × 10⁻⁷, within the rounding precision of the original six-decimal records.
 
-| 구간 | 원본 평균 NLL | 재실행 평균 NLL | 평가값 수 |
+| Stage | Original mean NLL | Replay mean NLL | Evaluations |
 |---|---:|---:|---:|
-| short · 768 | 1.880220358 | 1.880220348 | 288 |
-| short · 당시 중단 횟수 | 1.803799035 | 1.803799054 | 288 |
-| long · 768 | 2.011920566 | 2.011920581 | 288 |
-| long · 1536 | 1.886848545 | 1.886848538 | 288 |
-| long · 당시 중단 횟수 | 1.883683580 | 1.883683565 | 288 |
+| Short, 768 updates | 1.880220358 | 1.880220348 | 288 |
+| Short, historical stopping counts | 1.803799035 | 1.803799054 | 288 |
+| Long, 768 updates | 2.011920566 | 2.011920581 | 288 |
+| Long, 1,536 updates | 1.886848545 | 1.886848538 | 288 |
+| Long, historical stopping counts | 1.883683580 | 1.883683565 | 288 |
 
-당시 중단 횟수는 시드별로 short 1,024~1,080회, long 1,596~1,752회다. 이 검증으로 같은 시간 안에 그 횟수를 달성할 수 있는지는 판단할 수 없다.
+Historical stopping counts ranged from 1,024 to 1,080 updates for short runs and from 1,596 to 1,752 for long runs, depending on the seed. The replay does not establish that a new run will reach those counts in the same time.
